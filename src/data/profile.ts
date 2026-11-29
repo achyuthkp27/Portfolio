@@ -3,6 +3,8 @@ export const PROFILE = {
   name: "Achyuth KP",
   first: "Achyuth",
   last: "KP",
+  /** The family name in full, as the Notes section sets it; the site shortens it to KP elsewhere */
+  surname: "Kalavala",
   title: "Software Engineer",
   email: "kpachyuthz@gmail.com",
   /** Under public/, relative to BASE_URL */

@@ -19,6 +19,7 @@ const ServicesSection = lazy(() => import("@/components/ServicesSection"));
 const VisionSection = lazy(() => import("@/components/VisionSection"));
 const ExperienceSection = lazy(() => import("@/components/ExperienceSection"));
 const OpenSourceSection = lazy(() => import("@/components/OpenSourceSection"));
+const NotesSection = lazy(() => import("@/components/NotesSection"));
 const ContactSection = lazy(() => import("@/components/ContactSection"));
 
 /** Home: hero, belief, who, work, what I build, principles, experience, updates, contact. */
@@ -96,6 +97,15 @@ const Index = () => {
           minHeightTablet="2650px"
         >
           <OpenSourceSection />
+        </LazySection>
+        {/* About me, editorially: the Elias block with the site's own facts */}
+        <LazySection
+          sectionId="notes"
+          minHeight="100vh"
+          minHeightMobile="calc(1559px + (100vw - 390px) * 1.56)"
+          minHeightTablet="calc(1552px + (100vw - 768px) * 1.11)"
+        >
+          <NotesSection />
         </LazySection>
         <LazySection sectionId="contact" minHeight="320vh">
           <ContactSection />
