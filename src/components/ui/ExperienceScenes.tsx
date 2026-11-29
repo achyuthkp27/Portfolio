@@ -636,8 +636,10 @@ export const PlatformZoom = () => {
         {/* The year and employers, and the closing words: drawn over the zoom at their own size, so
             they never show enlarged and cut off at the screen's edges while the camera pulls back */}
         <motion.div style={{ opacity: finale }} className="absolute inset-0">
-          {/* On wide screens this column lines up with the roles below, so its line meets their rail */}
-          <div className="absolute inset-x-6 md:inset-x-auto md:left-[5%] lg:left-[calc(max((100%_-_1400px)_/_2,0px)_+_3rem)] md:w-[27%] top-[9%] md:top-[18%]">
+          {/* Phones and tablets stack this above the platform and the closing words below it; side by
+              side, a tablet's width leaves them running into the platform. On wide screens this column
+              lines up with the roles below, so its line meets their rail */}
+          <div className="absolute inset-x-6 md:inset-x-10 lg:inset-x-auto lg:left-[calc(max((100%_-_1400px)_/_2,0px)_+_3rem)] lg:w-[27%] top-[9%] md:top-[7%] lg:top-[18%]">
             <RollingYear progress={p} />
             <div className="relative mt-4 h-10 md:h-12">
               <motion.img
@@ -677,9 +679,9 @@ export const PlatformZoom = () => {
               className="hidden lg:block absolute left-[10px] top-full mt-8 w-px h-screen bg-emerald-400 origin-top"
             />
           </div>
-          <div className="absolute inset-x-6 md:inset-x-auto md:right-[5%] md:w-[27%] bottom-[4%] md:bottom-auto md:top-[18%]">
-            {/* On phones the platform's own label sits right above this; the count would crowd it */}
-            <div className="hidden md:block mb-3">
+          <div className="absolute inset-x-6 md:inset-x-10 md:max-w-2xl lg:max-w-none lg:inset-x-auto lg:right-[5%] lg:w-[27%] bottom-[4%] lg:bottom-auto lg:top-[18%]">
+            {/* On phones and tablets the platform's own label sits right above this; the count would crowd it */}
+            <div className="hidden lg:block mb-3">
               <Step index={VIEWS - 1} />
             </div>
             <h2 className="t-statement text-4xl md:text-5xl lg:text-6xl">
