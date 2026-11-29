@@ -84,7 +84,7 @@ const ContactSection = () => {
   // One heading carries the whole sequence: small inside the card, then growing with it
   const headScale = useTransform(grow, (k) => 0.3 + 0.7 * k);
   const headY = useTransform(p, (v) => (reduceMotion ? "-12vh" : `${-12 * clamp01((v - 0.68) / 0.12)}vh`));
-  const restOpacity = useTransform(p, (v) => (reduceMotion ? 1 : clamp01((v - 0.76) / 0.12)));
+  const restOpacity = useTransform(p, (v) => (reduceMotion ? 1 : clamp01((v - 0.72) / 0.08)));
   const restY = useTransform(restOpacity, (o) => (1 - o) * 30);
   const restPointer = useTransform(restOpacity, (o) => (o > 0.6 ? "auto" : "none"));
   // Invisible must also mean unreachable: hidden content leaves the tab order
