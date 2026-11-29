@@ -234,7 +234,8 @@ const Hero = () => {
           </motion.span>
         </h1>
 
-        <div className="max-w-lg flex flex-col gap-6">
+        {/* On phones the "Ask AI" button stays out of the way while this copy is on screen */}
+        <div data-chat-avoid-mobile className="max-w-lg flex flex-col gap-6">
           <BlurWords
             show={show}
             start={1.4}

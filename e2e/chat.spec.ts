@@ -29,6 +29,13 @@ const openChat = async (page: Page) => {
   await page.goto("./");
   await expect(page.getByTestId("splash-screen")).toBeHidden({ timeout: 6_000 });
   const launcher = page.getByRole("button", { name: "Ask AI about Achyuth" });
+  // On phones the button steps aside over the hero's copy and while scrolling down: go past the
+  // hero, then scroll back up a little, the way a visitor brings it back
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    await page.evaluate(() => window.scrollTo(0, window.innerHeight * 3));
+    await page.waitForTimeout(200);
+    await page.evaluate(() => window.scrollBy(0, -100));
+  }
   await expect(launcher).toBeVisible();
   await launcher.click();
   const panel = page.getByRole("dialog", { name: /AI assistant/ });

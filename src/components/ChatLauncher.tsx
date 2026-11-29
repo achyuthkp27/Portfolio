@@ -8,6 +8,13 @@ import { DUR, EASE } from "@/lib/motion";
 const loadPanel = () => import("@/components/ui/ChatPanel");
 const ChatPanel = lazy(loadPanel);
 
+/** Below md, where the button sits over full-width text and the scenes' bottom captions */
+const PHONE = "(max-width: 767px)";
+/** Scroll smaller than this (a settling bounce, a toolbar resize) doesn't count as a direction */
+const SCROLL_SLACK = 12;
+/** How long after a touch, wheel or key a scroll still counts as the visitor's: a flick coasts on */
+const INPUT_WINDOW_MS = 2500;
+
 /**
  * The floating "Ask AI" button in the bottom-right corner, and the panel it opens. Also opens on
  * the page-wide openChat() event (the footer's "Ask me anything"). Steps aside while the footer's
@@ -44,14 +51,20 @@ const ChatLauncher = () => {
     return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
   }, [show]);
 
-  // Out of the way of whatever is marked data-chat-avoid (the footer's control strip)
+  // Out of the way of whatever is marked data-chat-avoid (the footer's control strip), and on
+  // phones of whatever is marked data-chat-avoid-mobile (the hero's copy), where the button
+  // would sit on top of the text
   useEffect(() => {
+    const phone = window.matchMedia(PHONE);
     const seen = new Set<Element>();
+    const update = () => setAside([...seen].some((el) => el.hasAttribute("data-chat-avoid") || phone.matches));
     const io = new IntersectionObserver((entries) => {
       entries.forEach((entry) => (entry.isIntersecting ? seen.add(entry.target) : seen.delete(entry.target)));
-      setAside(seen.size > 0);
+      update();
     });
-    const watch = () => document.querySelectorAll("[data-chat-avoid]").forEach((el) => io.observe(el));
+    phone.addEventListener("change", update);
+    const watch = () =>
+      document.querySelectorAll("[data-chat-avoid], [data-chat-avoid-mobile]").forEach((el) => io.observe(el));
     watch();
     // The footer mounts after the page's lazy sections: look again as the page grows
     const mo = new MutationObserver(watch);
@@ -59,13 +72,43 @@ const ChatLauncher = () => {
     return () => {
       io.disconnect();
       mo.disconnect();
+      phone.removeEventListener("change", update);
+    };
+  }, []);
+
+  // On phones the pinned scenes put captions and counters along the bottom of the screen, under
+  // the button, so it steps aside while the visitor scrolls down and comes back on the way up
+  const [scrollingDown, setScrollingDown] = useState(false);
+  useEffect(() => {
+    const phone = window.matchMedia(PHONE);
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < SCROLL_SLACK) return;
+      // Only the visitor's own scrolling counts: a jump to a section (from the chat, the menu)
+      // leaves the button where it is, so it is still there to go back to
+      const byVisitor = performance.now() - inputAt < INPUT_WINDOW_MS;
+      if (byVisitor) setScrollingDown(phone.matches && y > last);
+      last = y;
+    };
+    let inputAt = -Infinity;
+    const onInput = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
+      inputAt = performance.now();
+    };
+    const inputs = ["touchstart", "touchmove", "wheel", "keydown"] as const;
+    inputs.forEach((type) => window.addEventListener(type, onInput, { passive: true }));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      inputs.forEach((type) => window.removeEventListener(type, onInput));
+      window.removeEventListener("scroll", onScroll);
     };
   }, []);
 
   return (
     <>
       <AnimatePresence>
-        {!open && !aside && (
+        {!open && !aside && !scrollingDown && (
           <motion.button
             ref={(el) => {
               button.current = el;
