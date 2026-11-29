@@ -414,6 +414,8 @@ const yearAt = (v: number) => 2021 + 5 * phase(v, 0.82, 0.96);
 
 /** On a level's words: they follow the level's --label fade (see Level) */
 const LABEL = "[opacity:var(--label)]";
+/** On a level's smaller words (labels, chips, body copy under 2rem on phones): they go sooner */
+const LABEL_SMALL = "[opacity:var(--label-small)]";
 
 /** One level of the zoom: a full-screen layer, sized by how far the camera has pulled back */
 const Level = ({ index, camera, children }: { index: number; camera: MotionValue<number>; children: ReactNode }) => {
@@ -427,11 +429,13 @@ const Level = ({ index, camera, children }: { index: number; camera: MotionValue
   const visibility = useTransform(opacity, (o) => (o < 0.01 ? "hidden" : "visible"));
   // A level's words fade out as the camera pulls back past it, before they shrink to a few pixels
   // tall; its frames stay, so the level still reads as a shape inside the next. Words opt in with
-  // LABEL.
+  // LABEL. Small words opt in with LABEL_SMALL and are gone by about three quarters size, so a
+  // 14px label never draws much under 11px; large words hold until about two fifths
   const label = useTransform(camera, (z) => 1 - clamp01((z - index - 0.45) / 0.35));
+  const labelSmall = useTransform(camera, (z) => 1 - clamp01((z - index - 0.1) / 0.2));
   return (
     <motion.div
-      style={{ scale, opacity, visibility, "--label": label } as MotionStyle}
+      style={{ scale, opacity, visibility, "--label": label, "--label-small": labelSmall } as MotionStyle}
       className="absolute inset-0 will-change-transform"
     >
       {children}
@@ -557,17 +561,17 @@ export const PlatformZoom = () => {
         <Level index={3} camera={camera}>
           <div className="absolute left-[22%] right-[22%] top-[20%] bottom-[20%] rounded-[2rem] border border-emerald-400/55 bg-[radial-gradient(60%_60%_at_50%_45%,hsl(var(--accent-500)/0.08),transparent_70%)]" />
           <p
-            className={`absolute left-1/2 -translate-x-1/2 top-[22.5%] t-heading text-[clamp(1rem,2.4vw,2.25rem)] text-snow whitespace-nowrap ${LABEL}`}
+            className={`absolute left-1/2 -translate-x-1/2 top-[22.5%] t-heading text-[clamp(1rem,2.4vw,2.25rem)] text-snow whitespace-nowrap ${LABEL_SMALL}`}
           >
             First Citizens Bank platform
           </p>
           <span
-            className={`absolute left-1/2 -translate-x-1/2 top-[9%] md:left-auto md:translate-x-0 md:right-[79%] md:top-1/2 md:-translate-y-1/2 md:mr-4 rounded-pill border border-snow/30 bg-night px-4 py-2 text-[clamp(0.875rem,1.3vw,1.15rem)] text-snow whitespace-nowrap ${LABEL}`}
+            className={`absolute left-1/2 -translate-x-1/2 top-[9%] md:left-auto md:translate-x-0 md:right-[79%] md:top-1/2 md:-translate-y-1/2 md:mr-4 rounded-pill border border-snow/30 bg-night px-4 py-2 text-[clamp(0.875rem,1.3vw,1.15rem)] text-snow whitespace-nowrap ${LABEL_SMALL}`}
           >
             Trinidad and Tobago
           </span>
           <span
-            className={`absolute left-1/2 -translate-x-1/2 top-[84%] md:translate-x-0 md:left-[79%] md:top-1/2 md:-translate-y-1/2 md:ml-4 rounded-pill border border-snow/30 bg-night px-4 py-2 text-[clamp(0.875rem,1.3vw,1.15rem)] text-snow whitespace-nowrap ${LABEL}`}
+            className={`absolute left-1/2 -translate-x-1/2 top-[84%] md:translate-x-0 md:left-[79%] md:top-1/2 md:-translate-y-1/2 md:ml-4 rounded-pill border border-snow/30 bg-night px-4 py-2 text-[clamp(0.875rem,1.3vw,1.15rem)] text-snow whitespace-nowrap ${LABEL_SMALL}`}
           >
             Barbados
           </span>
@@ -618,7 +622,7 @@ export const PlatformZoom = () => {
               key={label}
               className={`absolute ${pos} rounded-xl border border-emerald-400/60 bg-night px-3 py-3 text-center t-heading text-[clamp(0.95rem,1.6vw,1.5rem)] text-snow shadow-[0_0_40px_hsl(var(--accent-500)/0.12)]`}
             >
-              <span className={LABEL}>{label}</span>
+              <span className={LABEL_SMALL}>{label}</span>
             </p>
           ))}
         </Level>
@@ -648,9 +652,9 @@ export const PlatformZoom = () => {
         {/* Level 0: the service the camera starts on */}
         <Level index={0} camera={camera}>
           <div className="absolute left-[7%] right-[7%] top-[12%] bottom-[26%] md:bottom-[25%] rounded-[2rem] border border-emerald-400/60 bg-[radial-gradient(70%_70%_at_50%_40%,hsl(var(--accent-500)/0.22),hsl(var(--night))_70%)] flex flex-col items-center justify-center text-center px-[6%]">
-            <p className={`t-label ${LABEL}`}>One service I own</p>
+            <p className={`t-label ${LABEL_SMALL}`}>One service I own</p>
             <p className={`mt-6 t-statement text-[clamp(3rem,10vw,10rem)] leading-[0.9] ${LABEL}`}>Card on File</p>
-            <p className={`mt-6 t-body text-snow/70 text-[clamp(0.9rem,1.5vw,1.25rem)] max-w-2xl ${LABEL}`}>
+            <p className={`mt-6 t-body text-snow/70 text-[clamp(0.9rem,1.5vw,1.25rem)] max-w-2xl ${LABEL_SMALL}`}>
               Visa and Mastercard network tokenization, issuer side. Primary owner, taken to production in 3 months.
             </p>
           </div>
