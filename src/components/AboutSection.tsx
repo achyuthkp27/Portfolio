@@ -297,9 +297,12 @@ const AboutSection = () => {
             <motion.h2 {...reveal()} className="t-label mb-8">
               Who I am
             </motion.h2>
+            {/* Below lg the comma after "them" can end a line, and at the statement's usual tight
+                leading it ran into the capitals under it; 1.06 clears it at every width. Wide
+                screens never break there and keep the tight leading */}
             <FillText
               text={STATEMENT}
-              className="t-statement text-[2.6rem] sm:text-5xl md:text-6xl lg:text-7xl max-w-6xl"
+              className="t-statement text-[2.6rem] sm:text-5xl md:text-6xl lg:text-7xl max-w-6xl leading-[1.06] sm:leading-[1.06] md:leading-[1.06] lg:leading-none"
             />
 
             <div ref={zoomTrack} className="relative mt-16 lg:mt-24">
