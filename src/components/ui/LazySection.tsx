@@ -37,10 +37,12 @@ interface LazySectionProps {
   minHeight?: string;
   /** The same below 768px, where most sections stack and run much taller */
   minHeightMobile?: string;
+  /** The same from 768 to 1023px, where tablets get a layout of their own */
+  minHeightTablet?: string;
 }
 
-/** Reserved height as CSS variables, so phones and desktops each get their own without a JS media query */
-const RESERVE = "min-h-[var(--mh-sm)] md:min-h-[var(--mh)]";
+/** Reserved height as CSS variables, so phones, tablets and desktops each get their own without a JS media query */
+const RESERVE = "min-h-[var(--mh-sm)] md:min-h-[var(--mh-md)] lg:min-h-[var(--mh)]";
 
 /**
  * Keeps a failing section to itself: it renders as its empty placeholder, at the reserved height so
@@ -87,8 +89,9 @@ export const LazySection = ({
   sectionId,
   minHeight = "600px",
   minHeightMobile = minHeight,
+  minHeightTablet = minHeight,
 }: LazySectionProps) => {
-  const vars = { "--mh": minHeight, "--mh-sm": minHeightMobile } as CSSProperties;
+  const vars = { "--mh": minHeight, "--mh-md": minHeightTablet, "--mh-sm": minHeightMobile } as CSSProperties;
   const { ref, inView: near } = useInView({
     triggerOnce: true,
     threshold,
