@@ -50,14 +50,24 @@ const Index = () => {
       <main id="main-content" tabIndex={-1} className="relative z-10 outline-none">
         <Hero />
         {/* Reserved heights are the sections' measured heights (desktop, then phone) so the page
-            doesn't shift as they mount; re-measure when a section's layout changes */}
-        <LazySection minHeight="320vh">
+            doesn't shift as they mount. Text wraps onto more lines on narrower screens, so the
+            width terms are fitted to heights measured from 1024 to 2000px wide (360 to 430px on
+            phones); re-measure when a section's layout changes */}
+        <LazySection minHeight="320vh" minHeightMobile="1200px">
           <FocusSection />
         </LazySection>
-        <LazySection sectionId="about" minHeight="calc(1823px + 130vh)" minHeightMobile="3096px">
+        <LazySection
+          sectionId="about"
+          minHeight="calc(1823px + 130vh + max(0px, (1440px - 100vw) * 0.9))"
+          minHeightMobile="calc(3049px + (390px - 100vw) * 4.85)"
+        >
           <AboutSection />
         </LazySection>
-        <LazySection sectionId="work" minHeight="calc(661px + 950vh)" minHeightMobile="calc(565px + 950vh)">
+        <LazySection
+          sectionId="work"
+          minHeight="calc(661px + 950vh + (100vw - 1440px) * 0.13)"
+          minHeightMobile="calc(565px + 950vh)"
+        >
           <WorkSection />
         </LazySection>
         {/* What I build: left out of the reel look at the owner's request */}
@@ -69,10 +79,14 @@ const Index = () => {
         <LazySection sectionId="vision" minHeight="580vh">
           <VisionSection />
         </LazySection>
-        <LazySection sectionId="experience" minHeight="calc(4215px + 860vh)" minHeightMobile="calc(3855px + 860vh)">
+        <LazySection
+          sectionId="experience"
+          minHeight="calc(4215px + 860vh + max(0px, (1440px - 100vw) * 2))"
+          minHeightMobile="calc(3756px + 860vh + (390px - 100vw) * 6.8)"
+        >
           <ExperienceSection />
         </LazySection>
-        <LazySection sectionId="open-source" minHeight="2573px" minHeightMobile="2450px">
+        <LazySection sectionId="open-source" minHeight="1300px" minHeightMobile="1558px">
           <OpenSourceSection />
         </LazySection>
         <LazySection sectionId="contact" minHeight="320vh">
