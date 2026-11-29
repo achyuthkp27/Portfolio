@@ -54,7 +54,8 @@ const WorkSection = () => {
         </p>
         <ExternalLink
           href={PROFILE.links.github}
-          className="mt-2 py-3 inline-flex items-center gap-1.5 t-figure text-xs uppercase tracking-[0.18em] text-snow/70 hover:text-snow transition-colors"
+          // 44px to tap; the margins keep it where the 40px link sat
+          className="mt-1.5 -mb-[2px] py-[14px] inline-flex items-center gap-1.5 t-figure text-xs uppercase tracking-[0.18em] text-snow/70 hover:text-snow transition-colors"
         >
           All code on GitHub <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
         </ExternalLink>

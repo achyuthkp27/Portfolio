@@ -183,7 +183,7 @@ const OpenSourceSection = () => {
           </div>
           <ExternalLink
             href={PROFILE.links.github}
-            className="py-3 -my-3 inline-flex items-center gap-1.5 t-figure text-xs uppercase tracking-[0.18em] text-snow/70 hover:text-snow transition-colors"
+            className="py-[14px] -my-[14px] inline-flex items-center gap-1.5 t-figure text-xs uppercase tracking-[0.18em] text-snow/70 hover:text-snow transition-colors"
           >
             Every repo on GitHub <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
           </ExternalLink>

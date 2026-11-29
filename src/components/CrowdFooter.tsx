@@ -40,8 +40,12 @@ const ICONS = [
 
 const control = "py-3 -my-3 inline-flex items-center gap-2 hover:text-snow transition-colors duration-fast";
 const heading = "text-sm text-muted mb-4";
-const link =
-  "group inline-flex items-center gap-1 py-1.5 -my-1.5 text-[15px] text-snow/80 hover:text-snow transition-colors duration-fast";
+const linkLook =
+  "group inline-flex items-center gap-1 text-[15px] text-snow/80 hover:text-snow transition-colors duration-fast";
+// The padding widens the tap target and the negative margin cancels it, so nothing moves. Links in
+// wrapping rows stop where the row gap is shared out; the email, with room above and below, reaches 44px
+const link = `${linkLook} py-1.5 -my-1.5`;
+const emailLink = `${linkLook} pt-[13px] pb-[9px] -mt-[13px] -mb-[9px]`;
 
 /**
  * Footer as the page's last scene: who, where to go, how to reach me, a goodbye, then the crowd,
@@ -69,7 +73,8 @@ const CrowdFooter = () => {
       <div className="relative max-w-[1400px] mx-auto px-6 md:px-10 lg:px-12">
         <div className="grid gap-10 md:grid-cols-[0.9fr_1.1fr_1fr] md:gap-12 pt-14 pb-12 border-t border-line">
           <div>
-            <button type="button" onClick={backToTop} className="t-heading text-3xl">
+            {/* 44px to tap; the margins cancel the padding */}
+            <button type="button" onClick={backToTop} className="t-heading text-3xl py-1 -my-1">
               {PROFILE.first}
               <span className="text-emerald-400">.</span>
             </button>
@@ -101,7 +106,7 @@ const CrowdFooter = () => {
 
           <div>
             <p className={heading}>Get in touch</p>
-            <a href={`mailto:${PROFILE.email}`} className={link}>
+            <a href={`mailto:${PROFILE.email}`} className={emailLink}>
               {PROFILE.email}
               <HoverArrow accent />
             </a>
@@ -143,7 +148,8 @@ const CrowdFooter = () => {
           type="button"
           onClick={() => openChat()}
           onPointerEnter={() => void import("@/components/ui/ChatPanel")}
-          className="group absolute top-[24%] left-1/2 ml-[clamp(24px,3vw,46px)] inline-flex items-center gap-2 rounded-full rounded-bl-sm bg-night/90 px-3.5 py-2 text-[12px] md:text-[13px] font-medium text-snow shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] backdrop-blur-sm hover:bg-night transition-colors"
+          // The invisible ::before stretches the tap target to 44px
+          className="group absolute top-[24%] left-1/2 ml-[clamp(24px,3vw,46px)] inline-flex items-center gap-2 rounded-full rounded-bl-sm bg-night/90 px-3.5 py-2 text-[12px] md:text-[13px] font-medium text-snow shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] backdrop-blur-sm hover:bg-night transition-colors before:absolute before:content-[''] before:-inset-y-[5px] before:inset-x-0"
         >
           <span aria-hidden="true" className="relative flex w-2 h-2">
             <span className="chat-ping absolute inset-0 rounded-full bg-emerald-400" />
@@ -163,7 +169,8 @@ const CrowdFooter = () => {
                 <ExternalLink
                   href={p.href}
                   aria-label={p.label}
-                  className="grid place-items-center w-10 h-10 rounded-[10px] border border-snow/20 text-snow/85 hover:text-night hover:bg-emerald-400 hover:border-emerald-400 transition-colors duration-fast"
+                  // The invisible ::before makes the 40px tile a 44px tap target (it is placed inside the 1px border)
+                  className="relative grid place-items-center w-10 h-10 rounded-[10px] border border-snow/20 text-snow/85 hover:text-night hover:bg-emerald-400 hover:border-emerald-400 transition-colors duration-fast before:absolute before:content-[''] before:-inset-[3px]"
                 >
                   {p.icon}
                 </ExternalLink>

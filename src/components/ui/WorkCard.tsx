@@ -17,10 +17,11 @@ const storyOf = (study: Project) =>
     ] as const
   ).filter(([, detail]) => detail);
 
+/** The invisible ::before stretches the tap target to about 51px, so it still clears 44px in the phone's cards (about 0.86 scale) */
 const SourceLink = ({ href }: { href: string }) => (
   <ExternalLink
     href={href}
-    className="relative inline-flex items-center gap-1.5 rounded-pill bg-emerald-400 text-night px-3.5 py-1.5 text-[13px] font-medium hover:bg-emerald-300 transition-colors duration-fast before:absolute before:content-[''] before:-inset-y-[7px] before:inset-x-0"
+    className="relative inline-flex items-center gap-1.5 rounded-pill bg-emerald-400 text-night px-3.5 py-1.5 text-[13px] font-medium hover:bg-emerald-300 transition-colors duration-fast before:absolute before:content-[''] before:-inset-y-[10px] before:inset-x-0"
   >
     Source <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
   </ExternalLink>

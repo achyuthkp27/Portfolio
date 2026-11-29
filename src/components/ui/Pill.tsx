@@ -23,8 +23,9 @@ const pillClass = (tone: Tone, size: PillStyleProps["size"]) =>
         ? "bg-night text-snow hover:bg-graphite"
         : "border border-line text-fg hover:border-fg/60",
     size === "sm"
-      ? // 36px pill; the invisible ::before stretches the tap target to 46px without changing the look
-        "relative h-9 px-4 text-[12px] before:absolute before:content-[''] before:-inset-y-[5px] before:inset-x-0"
+      ? // 36px pill; the invisible ::before stretches the tap target to 52px without changing the look,
+        // so it still clears 44px inside the phone's work cards, drawn at about 0.86 scale
+        "relative h-9 px-4 text-[12px] before:absolute before:content-[''] before:-inset-y-[8px] before:inset-x-0"
       : size === "lg"
         ? "h-14 px-8 text-[15px]"
         : "h-11 px-6 text-[13px]",
