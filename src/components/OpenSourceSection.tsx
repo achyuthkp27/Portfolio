@@ -237,7 +237,8 @@ const OpenSourceSection = () => {
           </>
         )}
 
-        {/* Writing: three early essays, one compact row */}
+        {/* Writing: three early essays, one compact row on wide screens; stacked below lg, where
+            three columns squeeze the titles onto four lines */}
         <div className="mt-24 lg:mt-32 pt-10 border-t border-line grid lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] gap-8 lg:gap-12">
           <div>
             <motion.p {...reveal()} className="t-label mb-4">
@@ -247,7 +248,7 @@ const OpenSourceSection = () => {
               Early essays from 2020, before my first engineering role. One idea each.
             </p>
           </div>
-          <ol className="grid md:grid-cols-3 gap-px bg-line border border-line rounded-lg overflow-hidden">
+          <ol className="grid lg:grid-cols-3 gap-px bg-line border border-line rounded-lg overflow-hidden">
             {[...posts]
               .sort((a, b) => b.published.localeCompare(a.published))
               .map((p, i) => (
