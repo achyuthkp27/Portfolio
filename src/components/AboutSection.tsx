@@ -136,11 +136,11 @@ const AboutSection = () => {
   // a second visit scrolls straight through the finished bento instead of holding on it
   const [played, setPlayed] = useState(false);
   const zooms = wide && !reduceMotion && !played;
-  const spacer = useRef<HTMLDivElement>(null);
   const sheetOnScreen = useInView(sheet);
   const { lenis } = useSmoothScroll();
-  // The scroll taken out above the visitor, to hand back the moment it goes so nothing moves
-  const giveBack = useRef(0);
+  // Where the sheet's bottom sat on screen just before the extra scroll went, when the visitor
+  // was already below it, so the page can be put back exactly where it was
+  const sheetBottomBefore = useRef<number | null>(null);
   const { scrollYProgress: zoom } = useScroll({ target: zoomTrack, offset: ["start start", "start -0.9"] });
   const { scrollY } = useScroll();
   // The deal plays once: after the counter has landed, scrolling back up leaves the bento as it is,
@@ -150,16 +150,22 @@ const AboutSection = () => {
 
   useEffect(() => {
     if (played || sheetOnScreen || !dealt.current) return;
-    const below = sheet.current ? sheet.current.getBoundingClientRect().bottom < 0 : false;
-    giveBack.current = below ? (spacer.current?.offsetHeight ?? 0) : 0;
+    const bottom = sheet.current?.getBoundingClientRect().bottom;
+    sheetBottomBefore.current = bottom !== undefined && bottom < 0 ? bottom : null;
     setPlayed(true);
   }, [sheetOnScreen, played]);
+  // Correct by how far the page actually moved, not by the spacer's height: a browser with scroll
+  // anchoring has already moved it back on its own, and subtracting the spacer again on top of
+  // that threw the visitor back up into this section on their first pass
   useLayoutEffect(() => {
-    const by = giveBack.current;
-    if (!played || !by) return;
-    giveBack.current = 0;
-    if (lenis) lenis.scrollTo(lenis.scroll - by, { immediate: true, force: true });
-    else window.scrollBy(0, -by);
+    const before = sheetBottomBefore.current;
+    if (!played || before === null || !sheet.current) return;
+    sheetBottomBefore.current = null;
+    const drift = sheet.current.getBoundingClientRect().bottom - before;
+    // Lenis keeps its own scroll position, so it is set even when the drift is zero
+    const target = window.scrollY + drift;
+    if (lenis) lenis.scrollTo(target, { immediate: true, force: true });
+    else if (drift) window.scrollTo(0, target);
   }, [played, lenis]);
 
   const measure = useCallback(() => {
@@ -514,7 +520,7 @@ const AboutSection = () => {
               </div>
               {/* Scroll for the counter to fill the screen, shrink into its slot, and for the pinned
                   bento to hold a moment before it moves on */}
-              {zooms && <div ref={spacer} aria-hidden="true" className="h-[130vh]" />}
+              {zooms && <div aria-hidden="true" className="h-[130vh]" />}
             </div>
           </div>
         </motion.div>
