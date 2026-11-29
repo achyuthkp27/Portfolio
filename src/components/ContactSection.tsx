@@ -160,7 +160,7 @@ const ContactSection = () => {
             style={{ opacity: restOpacity, y: restY, pointerEvents: restPointer, visibility: restVisibility }}
             className="absolute inset-x-0 top-1/2 mt-[6vh] md:mt-[10vh] flex flex-col items-center px-6 md:px-10 lg:px-12 text-center"
           >
-            <p className="font-body text-[14px] md:text-[16px] font-medium uppercase leading-[1.55] tracking-[0.01em] text-muted max-w-2xl mx-auto">
+            <p className="font-body text-[14px] md:text-[16px] font-medium leading-[1.55] text-muted max-w-2xl mx-auto">
               Building something serious with backend systems, or the AI on top of them? Email gets the fastest
               response, usually within a day.
             </p>
