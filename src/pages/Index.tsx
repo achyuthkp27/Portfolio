@@ -89,7 +89,12 @@ const Index = () => {
         >
           <ExperienceSection />
         </LazySection>
-        <LazySection sectionId="open-source" minHeight="1300px" minHeightMobile="1558px" minHeightTablet="1295px">
+        <LazySection
+          sectionId="open-source"
+          minHeight="min(2457px + (100vw - 1024px) * 0.35, 2602px + (100vw - 1440px) * 0.1)"
+          minHeightMobile="2460px"
+          minHeightTablet="2650px"
+        >
           <OpenSourceSection />
         </LazySection>
         <LazySection sectionId="contact" minHeight="320vh">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, useInView, useMotionValueEvent, useReducedMotionConfig, useScroll } from "framer-motion";
+import { motion, useMotionValueEvent, useReducedMotionConfig, useScroll } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fetchLatestRepositories, GitHubRepo } from "@/lib/github";
@@ -96,8 +96,6 @@ const OpenSourceSection = () => {
   const [isLoading, setIsLoading] = useState(true);
   // The top repos show; the rest wait behind "Show more"
   const [visible, setVisible] = useState(0);
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: "-100px" });
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -133,10 +131,10 @@ const OpenSourceSection = () => {
   }, [driven]);
   useMotionValueEvent(scrollY, "change", pick);
 
-  // Arriving from "Back to projects" needs the list now, not when it scrolls into view
-  const [returning] = useState(() => new URLSearchParams(location.search).has("scrollTo"));
+  // Fetched as soon as the section mounts (it mounts on idle or as the visitor nears it), not when
+  // it scrolls into view: the list doubles the section's height, and growing then, on screen or
+  // just above it, moved the page under the visitor
   useEffect(() => {
-    if (!inView && !returning) return;
     const controller = new AbortController();
     fetchLatestRepositories(REPO_FETCH_LIMIT, controller.signal)
       .then((data) => {
@@ -146,7 +144,7 @@ const OpenSourceSection = () => {
         if (!controller.signal.aborted) setIsLoading(false);
       });
     return () => controller.abort();
-  }, [inView, returning]);
+  }, []);
 
   // "Back to projects" points at a repo, possibly on a later page
   useEffect(() => {
@@ -170,7 +168,6 @@ const OpenSourceSection = () => {
   return (
     <section
       id="open-source"
-      ref={ref}
       className="theme-dark text-snow relative isolate pt-24 lg:pt-32 pb-24 lg:pb-32 px-6 md:px-10 lg:px-12 scroll-mt-16 overflow-x-clip"
     >
       <ExperimentsBackdrop />
