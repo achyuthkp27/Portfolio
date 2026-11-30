@@ -176,7 +176,7 @@ const App = () => {
         <LoadingProvider>
           {/* PROTECTED: opening splash screen. Required on every visit and device — never remove. See CLAUDE.md. */}
           <PremiumLoader />
-          {/* Film grain over everything but the About section, splash included */}
+          {/* Film grain over everything but the About and Notes sections, splash included */}
           <FilmGrain />
           <MotionConfig reducedMotion={motionOff ? "always" : "user"}>
             <InertWhileLoading>

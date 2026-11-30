@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
 import { isTouchFirst } from "@/lib/viewport";
 
-/** Sections the grain leaves clean, by id */
-const CLEAR = ["about"];
+/**
+ * Sections the grain leaves clean, by id, in page order (the mask's stops must ascend). Notes is
+ * light: grain turned its cream grey, and anywhere the grain stopped showed as a line across it.
+ */
+const CLEAR = ["about", "notes"];
 
 /**
  * Film grain over the whole page, after patrickjane.framer.website. A mask cuts the grain away
