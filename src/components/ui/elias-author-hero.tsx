@@ -1,6 +1,6 @@
 /**
- * Elias: an editorial author hero. A giant name, a cut-out portrait, a hardcover book carousel and a letter to
- * tomorrow that writes itself.
+ * Elias: an editorial author hero. A giant name, a cut-out portrait, a sculpture of points that takes a new shape
+ * for each essay, and questions that light up word by word.
  *
  * Adapted from the Elias block for this site:
  * - It is a section in the page, not a page: no splash, navbar or custom cursor (the site has its own splash,
@@ -8,8 +8,8 @@
  *   <main> and no <h1>. The entrance plays once the section scrolls into view.
  * - Text never animates through a mask, clip-path or filter (see CLAUDE.md: they crop glyphs): letters and lines
  *   rise with opacity and transform on themselves. The ink spotlight, which drew text through an SVG filter, is gone.
- * - Themed with the site's tokens (night, snow, graphite, pale, emerald) and fonts (Inter 900 for the name, Inter,
- *   JetBrains Mono, Antonio on the book covers).
+ * - Themed with the site's black, white and emerald, and set in Inter 900 (the name and questions) and Figtree.
+ * - The book carousel and the self-writing letter are replaced by the sculpture and the questions.
  * - Motion comes from framer-motion, which the site already ships; the API is the same as motion/react.
  *
  * Content lives in props (see EliasProps). Nothing here is site content: the caller passes the facts.
@@ -26,10 +26,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { PointerEvent as ReactPointerEvent, SVGProps } from "react";
+import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import {
   animate,
-  AnimatePresence,
   domAnimation,
   LazyMotion,
   m,
@@ -41,54 +40,37 @@ import {
 } from "framer-motion";
 import type { MotionStyle, Transition } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
+import { useMotionOff } from "@/lib/motionPreference";
 
 // Joins the truthy class names
 const cn = (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" ");
 
 /* ------------------------------ Props ------------------------------ */
 
-export interface EliasBook {
-  /** Small label under the book, e.g. "May 2020" */
+/** What the points gather into: a tube with a signal running through it, nested rooms, or spheres within spheres */
+export type EliasShape = "tunnel" | "rooms" | "layers";
+
+export interface EliasEssay {
+  /** Short title shown under the sculpture */
   label: string;
-  /** Title, used for the accessible name */
+  /** Full title, used for the accessible names */
   title: string;
-  /** Short title printed on the spine; defaults to the title */
-  spine?: string;
-  /** The cover title, broken by hand into lines */
-  coverLines: string[];
-  /** Topics listed next to the label */
-  topics: string[];
-  /** Which built-in cover illustration to draw */
-  art: "sunrise" | "lamp" | "path" | "days";
-  /** Cover paper, cover type and spine colours (any CSS colour, site tokens included) */
-  colors: { cover: string; type: string; spine: string };
-  /** Eyebrow of the first page */
-  chapter: string;
-  /** Title on the inside of the cover */
-  chapterTitle: string;
-  /** Text shown on the first page when the book is open */
-  text: string;
-  /** Where the arrow under this book goes; defaults to bookCard.href */
-  href?: string;
+  /** Details listed next to the label, e.g. the date and where it was published */
+  details: string[];
+  /** What the points gather into */
+  shape: EliasShape;
+  /** Opens in a new tab */
+  href: string;
 }
 
-export interface EliasLetter {
-  /** Small heading on the sheet and accessible name of the letter */
+export interface EliasQuestions {
+  /** Small heading, also the accessible name */
   eyebrow: string;
-  /** Greeting line, e.g. "Dear tomorrow," */
-  greeting: string;
-  /** Label of the stamp that presses when a letter is finished */
-  stamp: string;
-  /** Word printed in the postmark, above the date */
-  postmark: string;
-  /** The monogram pressed into the wax seal */
-  seal: string;
-  /** Caption shown with the sealed envelope */
-  sealing: string;
-  /** The lines typed out one after another */
-  messages: string[];
-  /** Word before the letter counter, e.g. "Note" (renders "Note 01 / 03") */
-  counter: string;
+  items: readonly string[];
+  /** Label of the button under each question */
+  action: string;
+  /** Called with the question on show when that button is pressed */
+  onAsk: (question: string) => void;
 }
 
 export interface EliasSocialLink {
@@ -99,19 +81,15 @@ export interface EliasSocialLink {
 
 export interface EliasMotion {
   /** When each part starts revealing, in seconds after the section comes into view */
-  delays: { first: number; last: number; portrait: number; book: number; pad: number; intro: number; socials: number };
+  delays: { first: number; last: number; portrait: number; essay: number; pad: number; intro: number; socials: number };
   /** Gap between one letter of the name rising and the next, in seconds */
   letterStagger: number;
   /** How far each layer drifts as the cursor crosses the section, in px */
   depth: { portrait: number; first: number; last: number };
-  /** The self-writing letter, in seconds */
-  letter: { perCharacter: number; pauseAfterPunctuation: number; beforeSeal: number; press: number; sealHold: number };
-  /** How far the book turns toward the cursor, in degrees */
-  bookTilt: number;
-  /** How far the cover swings open on hover, in degrees */
-  bookOpen: number;
-  /** How long each book rests before the next slides in, in seconds */
-  bookCycle: number;
+  /** How long each essay's sculpture rests before the next one forms, in seconds */
+  essayCycle: number;
+  /** How long each question stays, and the gap between one word lighting up and the next, in seconds */
+  questions: { hold: number; perWord: number };
   /** The spotlight: radius in px and the delay before it opens, in seconds */
   spotlight: { radius: number; readyAfter: number };
 }
@@ -127,12 +105,10 @@ export interface EliasProps {
   intro: { roles: string[]; headline: string[]; description: string };
   /** A transparent cut-out portrait, cropped at the bottom; omit to render without one */
   portrait?: { src: string; alt: string; width: number; height: number };
-  /** Books shown one at a time in the book card; omit to hide the card */
-  books?: EliasBook[];
-  /** Link and labels shared by the book card */
-  bookCard?: { href: string; open: string; close: string; folio: string };
-  /** The self-writing letter; omit to hide it */
-  letter?: EliasLetter;
+  /** Essays shown one at a time, each as a sculpture of points; omit to hide them */
+  essays?: EliasEssay[];
+  /** Questions to ask, one at a time, lighting up word by word; omit to hide them */
+  questions?: EliasQuestions;
   /** Links at the bottom */
   socialLinks?: EliasSocialLink[];
   /** Overrides for the motion dials */
@@ -149,13 +125,11 @@ export interface EliasProps {
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const DEFAULT_MOTION: EliasMotion = {
-  delays: { first: 0, last: 0.15, portrait: 0.3, book: 0.5, pad: 0.6, intro: 0.7, socials: 1.05 },
+  delays: { first: 0, last: 0.15, portrait: 0.3, essay: 0.5, pad: 0.6, intro: 0.7, socials: 1.05 },
   letterStagger: 0.055,
   depth: { portrait: 14, first: 6, last: 9 },
-  letter: { perCharacter: 0.045, pauseAfterPunctuation: 0.36, beforeSeal: 1.4, press: 0.8, sealHold: 4.8 },
-  bookTilt: 14,
-  bookOpen: 34,
-  bookCycle: 3,
+  essayCycle: 6.5,
+  questions: { hold: 6.5, perWord: 0.15 },
   spotlight: { radius: 145, readyAfter: 2.1 },
 };
 
@@ -171,9 +145,8 @@ interface EliasContextValue {
   NAME: { first: string; last: string };
   INTRO: { roles: string[]; headline: string[]; description: string };
   PORTRAIT: EliasProps["portrait"];
-  BOOKS: EliasBook[];
-  BOOK_CARD: { href: string; open: string; close: string; folio: string };
-  LETTER: EliasLetter | undefined;
+  ESSAYS: EliasEssay[];
+  QUESTIONS: EliasQuestions | undefined;
   SOCIAL_LINKS: EliasSocialLink[];
   MOTION: EliasMotion;
   REDUCED: boolean | undefined;
@@ -187,11 +160,12 @@ const useElias = () => {
   return value;
 };
 
-// The visitor's reduced-motion setting, unless the reducedMotion prop forces it
+// The visitor's reduced-motion setting or the footer's "Animations off" switch, unless the reducedMotion prop forces it
 const useReduce = () => {
   const { REDUCED } = useElias();
   const system = useReducedMotion();
-  return REDUCED ?? system ?? false;
+  const off = useMotionOff();
+  return REDUCED ?? (system || off);
 };
 
 /* ----------------------------- Parts ----------------------------- */
@@ -200,7 +174,7 @@ const useReduce = () => {
 const IntroContext = createContext(true);
 const useIntroStarted = () => useContext(IntroContext);
 
-// Whether the section is on screen in a visible tab; the self-running loops (letter, books) hold while it isn't
+// Whether the section is on screen in a visible tab; the self-running loops (sculpture, questions) hold while it isn't
 const OnScreenContext = createContext(true);
 const useOnScreen = () => useContext(OnScreenContext);
 
@@ -233,83 +207,6 @@ const nameFontReady = () =>
         .catch(() => undefined)
         .then(() => document.fonts.ready)
     : Promise.resolve();
-
-/* --------------------------- Cover art --------------------------- */
-
-// The covers' pastel illustrations, as the Elias block draws them
-
-// A calendar of small days in sky blue, one day marked in coral
-const CoverDays = (props: SVGProps<SVGSVGElement>) => {
-  const days = Array.from({ length: 20 }, (_, index) => ({
-    x: 20 + (index % 5) * 15,
-    y: 84 + Math.floor(index / 5) * 11,
-    marked: index === 12,
-  }));
-  return (
-    <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-      <rect width="100" height="139" fill="#d3e6f1" />
-      {days.map((day) => (
-        <circle
-          key={`${day.x}-${day.y}`}
-          cx={day.x}
-          cy={day.y}
-          r={day.marked ? 5 : 3.4}
-          fill={day.marked ? "#ff9f80" : "#a3c8de"}
-        />
-      ))}
-    </svg>
-  );
-};
-
-// A stack of books under the warm round glow of a desk lamp, in sage
-const CoverLamp = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-    <rect width="100" height="139" fill="#d3e3d2" />
-    <circle cx="70" cy="86" r="30" fill="#e6efdf" />
-    <circle cx="70" cy="86" r="14" fill="#f6efd9" />
-    <rect x="12" y="112" width="56" height="10" rx="1.5" fill="#8fb59a" />
-    <rect x="18" y="102" width="46" height="10" rx="1.5" fill="#a9c8b1" />
-    <rect x="14" y="92" width="40" height="10" rx="1.5" fill="#f2e9d6" />
-    <rect x="0" y="122" width="100" height="17" fill="#bcd4bd" />
-  </svg>
-);
-
-// A winding walking path with footsteps along it and a pale moon, in lavender
-const CoverPath = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-    <rect width="100" height="139" fill="#e2daf0" />
-    <circle cx="84" cy="30" r="7" fill="#f6f1fb" />
-    <path
-      d="M92 139c-10-14-34-14-30-28s24-12 14-26-46-6-50-18"
-      fill="none"
-      stroke="#b4a6d8"
-      strokeWidth="8"
-      strokeLinecap="round"
-    />
-    <g fill="#f6f1fb">
-      <circle cx="79" cy="128" r="1.6" />
-      <circle cx="65" cy="116" r="1.6" />
-      <circle cx="73" cy="100" r="1.6" />
-      <circle cx="60" cy="88" r="1.6" />
-      <circle cx="42" cy="82" r="1.6" />
-    </g>
-  </svg>
-);
-
-// A soft peach sun rising over a ruled horizon
-const CoverSunrise = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-    <rect width="100" height="139" fill="#f8dccb" />
-    <circle cx="50" cy="96" r="38" fill="#fbe7da" />
-    <path d="M20 96a30 30 0 0 1 60 0Z" fill="#ff9f80" />
-    <rect y="96" width="100" height="43" fill="#f3c7ae" />
-    <rect x="14" y="104" width="72" height="2.4" rx="1.2" fill="#eab295" />
-    <rect x="24" y="112" width="52" height="2.4" rx="1.2" fill="#eab295" />
-    <rect x="34" y="120" width="32" height="2.4" rx="1.2" fill="#eab295" />
-  </svg>
-);
-
-const COVER_ART = { sunrise: CoverSunrise, lamp: CoverLamp, path: CoverPath, days: CoverDays };
 
 /* ------------------------------ Name ------------------------------ */
 
@@ -484,484 +381,422 @@ const SocialLinks = () => {
   );
 };
 
-/* ------------------------------ Letter ------------------------------ */
-
-type Stage = "typing" | "pressing" | "sealing";
-
-// Tomorrow's date as the postmark shows it, read when the envelope is drawn
-const tomorrowLabel = () => {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-};
+/* ---------------------------- Questions ---------------------------- */
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-/**
- * The envelope from the back, built in code, and the sealing in four beats: the letter slides down into the
- * pocket, the flap swings shut over it, the wax seal is pressed, and the postmark is stamped on the bottom fold
- */
-const Envelope = ({ date }: { date: string }) => {
-  const { LETTER } = useElias();
-  const reduceMotion = useReduce();
-  const timing = (delay: number, duration: number) =>
-    reduceMotion ? { duration: 0 } : { delay, duration, ease: EASE };
-
-  return (
-    <span aria-hidden className="ea-envelope">
-      <m.span
-        className="ea-envelope-letter"
-        initial={{ transform: "translateY(-78%)" }}
-        animate={{ transform: "translateY(6%)" }}
-        transition={timing(0.2, 1.05)}
-      />
-      <span className="ea-envelope-side ea-envelope-left" />
-      <span className="ea-envelope-side ea-envelope-right" />
-      <span className="ea-envelope-bottom" />
-      <m.span
-        className="ea-envelope-flap"
-        initial={{ transform: "rotateX(180deg)", opacity: 0 }}
-        animate={{ transform: "rotateX(0deg)", opacity: 1 }}
-        transition={timing(1.2, 0.95)}
-      >
-        <span className="ea-envelope-flap-shape" />
-      </m.span>
-      <m.span
-        className="ea-wax-seal font-ea-display"
-        initial={{ transform: "scale(2.2)", opacity: 0 }}
-        animate={{ transform: "scale(1)", opacity: 1 }}
-        transition={timing(2.25, 0.55)}
-      >
-        {LETTER?.seal}
-      </m.span>
-      <m.span
-        className="ea-postmark"
-        initial={{ transform: "scale(1.7) rotate(-34deg)", opacity: 0 }}
-        animate={{ transform: "scale(1) rotate(-12deg)", opacity: 1 }}
-        transition={timing(2.75, 0.55)}
-      >
-        <span>{LETTER?.postmark}</span>
-        <span className="ea-postmark-date">{date}</span>
-      </m.span>
-    </span>
-  );
-};
+/** Words that light up one after another. Each changes only its own opacity, so nothing masks the text. */
+const LitWords = ({ text, from, step }: { text: string; from: number; step: number }) => (
+  <>
+    {text.split(" ").map((word, index) => (
+      <Fragment key={`${word}-${index}`}>
+        {index > 0 && " "}
+        <span className="ea-lit" style={{ animationDelay: `${from + index * step}s` }}>
+          {word}
+        </span>
+      </Fragment>
+    ))}
+  </>
+);
 
 /**
- * A letter to tomorrow that writes itself: each line is typed onto the sheet, the stamp presses once it is
- * finished, and the letter is sealed into an envelope and postmarked; then a fresh sheet arrives with the next
- * line. Under reduced motion the first letter simply rests, written.
+ * Questions to ask, one at a time in large type, lit word by word, each with a button that asks it. They move on
+ * by themselves until the visitor picks one, and wait while hovered, focused or off screen. Under reduced motion
+ * the first one rests, and the marks still switch between them.
  */
-const TomorrowLetter = ({ letter }: { letter: EliasLetter }) => {
+const Questions = ({ questions }: { questions: EliasQuestions }) => {
   const { MOTION } = useElias();
   const [index, setIndex] = useState(0);
-  const [typed, setTyped] = useState(0);
-  const [stage, setStage] = useState<Stage>("typing");
-  const waitedRef = useRef({ step: "", ms: 0 });
+  const [picked, setPicked] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const reduceMotion = useReduce();
   const started = useIntroStarted();
   const onScreen = useOnScreen();
 
-  const timing = MOTION.letter;
-  const message = letter.messages[index];
-  const shown = reduceMotion ? message : message.slice(0, typed);
-  const finished = shown.length === message.length;
-  const swap = reduceMotion ? { duration: 0 } : { duration: 0.75, ease: EASE };
+  const { hold, perWord } = MOTION.questions;
+  const { items } = questions;
+  const question = items[index];
+  const playing = started && onScreen && !reduceMotion && !picked && !hovered && !focused && items.length > 1;
 
-  /**
-   * One step of the loop at a time: the next character, the press, the sealing, then the next letter. Off screen
-   * or in a hidden tab it holds, and waitedRef keeps how long the step had waited so it picks up with the rest
-   */
   useEffect(() => {
-    if (!started || reduceMotion || !onScreen) return;
-
-    let delay: number;
-    let step: () => void;
-
-    if (stage === "typing" && typed < message.length) {
-      const previous = message[typed - 1] ?? "";
-      delay = timing.perCharacter + (/[,.]/.test(previous) ? timing.pauseAfterPunctuation : 0);
-      step = () => setTyped((count) => count + 1);
-    } else if (stage === "typing") {
-      delay = timing.beforeSeal;
-      step = () => setStage("pressing");
-    } else if (stage === "pressing") {
-      delay = timing.press;
-      step = () => setStage("sealing");
-    } else {
-      delay = timing.sealHold;
-      step = () => {
-        setIndex((current) => (current + 1) % letter.messages.length);
-        setTyped(0);
-        setStage("typing");
-      };
-    }
-
-    const key = `${index}:${stage}:${typed}`;
-    const waited = waitedRef.current.step === key ? waitedRef.current.ms : 0;
-    const begun = performance.now() - waited;
-    const timer = window.setTimeout(step, Math.max(0, delay * 1000 - waited));
-
-    return () => {
-      waitedRef.current = { step: key, ms: performance.now() - begun };
-      window.clearTimeout(timer);
-    };
-  }, [started, reduceMotion, onScreen, index, stage, typed, message, timing, letter.messages.length]);
+    if (!playing) return;
+    const timer = window.setTimeout(() => setIndex((current) => (current + 1) % items.length), hold * 1000);
+    return () => window.clearTimeout(timer);
+  }, [playing, index, hold, items.length]);
 
   return (
     <m.section
-      aria-label={letter.eyebrow}
+      aria-label={questions.eyebrow}
       className="ea-pad"
       initial={{ opacity: 0, transform: "translateY(24px)" }}
       animate={started ? { opacity: 1, transform: "translateY(0px)" } : undefined}
       transition={reveal(reduceMotion, MOTION.delays.pad, 1.1)}
+      onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
-      {/* Screen readers get every line once, as text, instead of every typed character */}
-      <div className="sr-only">
-        <p>{letter.greeting}</p>
-        {letter.messages.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </div>
-
-      <div aria-hidden className="ea-pad-inner">
-        <AnimatePresence mode="wait" initial={false}>
-          {stage !== "sealing" ? (
-            <m.div
-              key={`sheet-${index}`}
-              className="ea-letter-sheet"
-              initial={{ opacity: 0, transform: "translateY(28px) rotate(-1.4deg)" }}
-              animate={{ opacity: 1, transform: "translateY(0px) rotate(-1.4deg)" }}
-              exit={{ opacity: 0, transform: "translateY(40px) scale(0.94) rotate(-1.4deg)" }}
-              transition={swap}
-            >
-              <p className="ea-letter-eyebrow">{letter.eyebrow}</p>
-              <span className={cn("ea-letter-stamp", finished && "is-ready", stage === "pressing" && "is-pressed")}>
-                {letter.stamp}
-              </span>
-              <p className="ea-letter-greeting">{letter.greeting}</p>
-              <p className="ea-letter-field ea-letter-read">
-                {shown}
-                {stage === "typing" && !reduceMotion && <span className="ea-letter-caret" />}
-              </p>
-              <p className="ea-letter-meta">
-                {letter.counter} {pad(index + 1)} / {pad(letter.messages.length)}
-              </p>
-            </m.div>
-          ) : (
-            <m.div
-              key={`envelope-${index}`}
-              className="ea-letter-envelope-view"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, x: "70%", rotate: 8 }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: [0.6, 0, 0.35, 1] }}
-            >
-              <p className="ea-letter-eyebrow">
-                {letter.sealing} · {tomorrowLabel()}
-              </p>
-              <Envelope date={tomorrowLabel()} />
-            </m.div>
-          )}
-        </AnimatePresence>
+      <div className="ea-pad-inner">
+        <div className="ea-questions-head">
+          <p aria-hidden className="ea-questions-eyebrow text-ea-muted">
+            {questions.eyebrow}
+          </p>
+          <div className="ea-questions-marks">
+            {items.map((item, position) => (
+              <button
+                key={item}
+                type="button"
+                aria-label={`Show question ${position + 1}: ${item}`}
+                aria-pressed={position === index}
+                className="ea-questions-mark"
+                onClick={() => {
+                  setPicked(true);
+                  setIndex(position);
+                }}
+              >
+                <span aria-hidden>{pad(position + 1)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {started && (
+          <p key={index} className={cn("ea-question text-ea-ink", !reduceMotion && "ea-question-lit")}>
+            <LitWords text={question} from={0.2} step={perWord} />
+          </p>
+        )}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`${questions.action}: ${question}`}
+          className="ea-ask text-ea-ink"
+          onClick={() => {
+            setPicked(true);
+            questions.onAsk(question);
+          }}
+        >
+          <span aria-hidden className="ea-cta-mark ea-cta-diagonal">
+            <ArrowUpRight className="ea-cta-arrow ea-cta-arrow-out" strokeWidth={2} />
+            <ArrowUpRight className="ea-cta-arrow ea-cta-arrow-in" strokeWidth={2} />
+          </span>
+          {questions.action}
+        </button>
       </div>
     </m.section>
   );
 };
 
-/* ------------------------------ Books ------------------------------ */
+/* ----------------------------- Sculpture ----------------------------- */
 
-const TURN_SPRING = { stiffness: 160, damping: 20, mass: 0.7 };
-// Opening is slower and heavier than the hover turn, like a real cover swinging over
-const OPEN_SPRING = { stiffness: 90, damping: 17, mass: 0.9 };
-// How the book rests: turned a little so its spine shows, tipped back slightly as if standing on a shelf
-const REST = { rotateY: -24, rotateX: 6 };
+const POINTS = 1700;
+// The first points are always the emerald ones: the signal, the innermost room, the core
+const SPARKS = 270;
+// Half the tunnel's length
+const REACH = 1.2;
+const MORPH = { duration: 1.2, stagger: 0.6 };
+
+// A repeatable random number from 0 to 1, so every visit draws the same sculpture
+const noise = (index: number, seed: number) => {
+  const value = Math.sin(index * 12.9898 + seed * 78.233) * 43758.5453;
+  return value - Math.floor(value);
+};
+
+type Point = [x: number, y: number, z: number];
+
+/** A point spread evenly over a sphere */
+const onSphere = (index: number, count: number, radius: number): Point => {
+  const y = 1 - (2 * (index + 0.5)) / count;
+  const ring = Math.sqrt(1 - y * y);
+  const angle = index * Math.PI * (3 - Math.sqrt(5));
+  return [Math.cos(angle) * ring * radius, y * radius, Math.sin(angle) * ring * radius];
+};
+
+/** A point along the twelve edges of a cube */
+const onCube = (index: number, count: number, half: number): Point => {
+  const edge = index % 12;
+  const along = ((Math.floor(index / 12) / Math.max(1, Math.ceil(count / 12) - 1)) * 2 - 1) * half;
+  const a = edge & 1 ? half : -half;
+  const b = edge & 2 ? half : -half;
+  if (edge < 4) return [along, a, b];
+  if (edge < 8) return [a, along, b];
+  return [a, b, along];
+};
+
+const SHAPES: Record<EliasShape, (index: number) => Point> = {
+  // Rings flaring toward both ends, with three bursts of signal down the middle
+  tunnel: (index) => {
+    if (index < SPARKS) {
+      const x = (index % 3) * ((REACH * 2) / 3) + noise(index, 1) ** 2 * 0.42 - REACH;
+      return [x, (noise(index, 2) - 0.5) * 0.07, (noise(index, 3) - 0.5) * 0.07];
+    }
+    const rings = 26;
+    const place = index - SPARKS;
+    const x = ((place % rings) / (rings - 1)) * REACH * 2 - REACH;
+    const angle = (Math.floor(place / rings) / Math.ceil((POINTS - SPARKS) / rings)) * Math.PI * 2;
+    const radius = 0.24 + 0.36 * (x / REACH) ** 2;
+    return [x, Math.cos(angle) * radius, Math.sin(angle) * radius];
+  },
+  // Three rooms, one inside another
+  rooms: (index) => {
+    if (index < SPARKS) return onCube(index, SPARKS, 0.15);
+    const place = index - SPARKS;
+    const inner = Math.round((POINTS - SPARKS) * 0.38);
+    return place < inner ? onCube(place, inner, 0.32) : onCube(place - inner, POINTS - SPARKS - inner, 0.54);
+  },
+  // Deep learning inside machine learning inside AI, with data science as a ring that only overlaps them
+  layers: (index) => {
+    if (index < SPARKS) return onSphere(index, SPARKS, 0.19);
+    const place = index - SPARKS;
+    const total = POINTS - SPARKS;
+    const middle = Math.round(total * 0.26);
+    const ring = Math.round(total * 0.16);
+    if (place < middle) return onSphere(place, middle, 0.42);
+    if (place < middle + ring) {
+      const angle = ((place - middle) / ring) * Math.PI * 2;
+      return [0.66 + Math.cos(angle) * 0.46, Math.sin(angle) * 0.46, 0];
+    }
+    return onSphere(place - middle - ring, total - middle - ring, 0.72);
+  },
+};
+
+type SculptureProps = {
+  shape: EliasShape;
+  running: boolean;
+  still: boolean;
+  /** Where the cursor is over the sculpture, from -1 to 1 on each axis */
+  pointer: MutableRefObject<{ x: number; y: number }>;
+};
 
 /**
- * The books, one at a time, each built in code as a hardcover: cover, spine, page edges and back. It turns
- * toward a mouse and its cover lifts on hover. A click opens it where it stands: it faces the reader, the cover
- * swings over and the first page shows its opening. A second click closes it, and the next book slides in.
+ * The points, drawn on a canvas. Each shape turns slowly and leans toward the cursor; when the shape changes,
+ * every point leaves from wherever it is, swings outward and settles into the next one. It only draws while
+ * running; under reduced motion each shape is drawn once, at rest.
  */
-const FeaturedBook = () => {
-  const { BOOK_CARD, BOOKS, MOTION, NAME } = useElias();
-  const [index, setIndex] = useState(0);
-  const [open, setOpen] = useState(false);
-  // Set once the first swap happens: from then on a book arrives by sliding in, without the entrance
-  const [cycled, setCycled] = useState(false);
-  // While the pointer is over the card the slideshow holds on the current book
-  const [hovered, setHovered] = useState(false);
-  const swapRef = useRef<number | null>(null);
-  const shownRef = useRef<{ index: number; ms: number } | null>(null);
+const Sculpture = ({ shape, running, still, pointer }: SculptureProps) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stateRef = useRef({
+    time: 0,
+    morph: 0,
+    lean: { x: 0, y: 0 },
+    from: Float32Array.from({ length: POINTS * 3 }, (_, i) => (noise(i, 5) - 0.5) * (i % 3 === 0 ? 3.4 : 2)),
+    now: new Float32Array(POINTS * 3),
+    target: new Float32Array(POINTS * 3),
+    shape,
+  });
 
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const state = stateRef.current;
+    const { time, morph, from, now, target } = state;
+    const { width, height } = canvas;
+    const tunnel = state.shape === "tunnel";
+    const turn = time * 0.32;
+    const [turnCos, turnSin] = [Math.cos(turn), Math.sin(turn)];
+    const yaw = -0.5 + Math.sin(time * 0.4) * 0.16 + state.lean.x * 0.4;
+    const pitch = 0.34 + state.lean.y * 0.3;
+    const [yawCos, yawSin, pitchCos, pitchSin] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+    const scale = Math.min(height * 0.56, width * 0.36);
+    const dot = Math.max(1, height / 190);
+    const style = getComputedStyle(canvas);
+    const ink = style.getPropertyValue("--color-ea-ink");
+    const spark = style.getPropertyValue("--color-ea-spark");
+
+    context.clearRect(0, 0, width, height);
+    // The emerald points come first in the list and are drawn last, on top
+    for (let index = POINTS - 1; index >= 0; index -= 1) {
+      const at = index * 3;
+      let x = target[at];
+      let y = target[at + 1];
+      let z = target[at + 2];
+      if (tunnel) {
+        // The tube turns around its length, and the signal runs along it
+        if (index < SPARKS) x = ((x + REACH + time * 0.3) % (REACH * 2)) - REACH;
+        [y, z] = [y * turnCos - z * turnSin, y * turnSin + z * turnCos];
+      } else {
+        [x, z] = [x * turnCos + z * turnSin, z * turnCos - x * turnSin];
+      }
+
+      const progress = Math.min(1, Math.max(0, (morph - noise(index, 4) * MORPH.stagger) / MORPH.duration));
+      if (progress < 1) {
+        const eased = progress < 0.5 ? 4 * progress ** 3 : 1 - (2 - 2 * progress) ** 3 / 2;
+        const swing = 1 + Math.sin(Math.PI * eased) * 0.3;
+        x = (from[at] + (x - from[at]) * eased) * swing;
+        y = (from[at + 1] + (y - from[at + 1]) * eased) * swing;
+        z = (from[at + 2] + (z - from[at + 2]) * eased) * swing;
+      }
+      now[at] = x;
+      now[at + 1] = y;
+      now[at + 2] = z;
+
+      const depthX = x * yawCos + z * yawSin;
+      const depthZ = z * yawCos - x * yawSin;
+      const screenY = y * pitchCos - depthZ * pitchSin;
+      const near = y * pitchSin + depthZ * pitchCos;
+      const perspective = 3.4 / (3.4 - near);
+      const light = Math.min(1, Math.max(0, (near + 1) / 2));
+      const isSpark = index < SPARKS;
+      const size = dot * perspective * (isSpark ? 1.35 : 0.65 + light * 0.6);
+      context.globalAlpha = isSpark ? 0.55 + light * 0.45 : 0.1 + light * light * 0.85;
+      context.fillStyle = isSpark ? spark : ink;
+      context.fillRect(
+        width / 2 + depthX * scale * perspective - size / 2,
+        height / 2 + screenY * scale * perspective - size / 2,
+        size,
+        size,
+      );
+    }
+  }, []);
+
+  // A new shape: every point sets off from where it was last drawn
+  useEffect(() => {
+    const state = stateRef.current;
+    if (state.shape !== shape) state.from.set(state.now);
+    state.shape = shape;
+    state.morph = still ? MORPH.duration + MORPH.stagger : 0;
+    for (let index = 0; index < POINTS; index += 1) state.target.set(SHAPES[shape](index), index * 3);
+    if (still) draw();
+  }, [shape, still, draw]);
+
+  // Sharp at any size
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(() => {
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(canvas.clientWidth * ratio);
+      canvas.height = Math.round(canvas.clientHeight * ratio);
+      draw();
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [draw]);
+
+  useEffect(() => {
+    if (!running || still) return;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (timestamp: number) => {
+      const state = stateRef.current;
+      const step = Math.min(0.05, Math.max(0, (timestamp - last) / 1000));
+      last = timestamp;
+      state.time += step;
+      state.morph += step;
+      state.lean.x += (pointer.current.x - state.lean.x) * 0.06;
+      state.lean.y += (pointer.current.y - state.lean.y) * 0.06;
+      draw();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [running, still, draw, pointer]);
+
+  return <canvas ref={canvasRef} aria-hidden className="ea-essay-canvas" />;
+};
+
+/**
+ * The essays, one at a time, each as its own sculpture. They move on by themselves unless hovered or focused, and
+ * a click moves to the next; the arrow opens the essay.
+ */
+const FeaturedEssay = () => {
+  const { ESSAYS, MOTION } = useElias();
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const pointer = useRef({ x: 0, y: 0 });
   const reduceMotion = useReduce();
   const started = useIntroStarted();
   const onScreen = useOnScreen();
-  const finePointer = useMediaQuery(FINE_POINTER);
-  const pointerX = useMotionValue(0);
-  const pointerY = useMotionValue(0);
-  const peek = useMotionValue(0);
-  const openness = useMotionValue(0);
-  const springX = useSpring(pointerX, TURN_SPRING);
-  const springY = useSpring(pointerY, TURN_SPRING);
-  const springPeek = useSpring(peek, TURN_SPRING);
-  const springOpen = useSpring(openness, OPEN_SPRING);
 
-  // Closed, the book rests at an angle and follows the cursor; open, it faces forward with only a slight sway
-  const rotateY = useTransform(
-    [springX, springOpen],
-    ([x, o]: number[]) => (REST.rotateY + x * MOTION.bookTilt) * (1 - o) + x * 3 * o,
-  );
-  const rotateX = useTransform(
-    [springY, springOpen],
-    ([y, o]: number[]) => (REST.rotateX - y * MOTION.bookTilt * 0.5) * (1 - o) - y * 2 * o,
-  );
-  // Slides over by half its width as it opens, so the two-page spread sits centred in the card
-  const shiftX = useTransform(springOpen, (value) => `${value * 50}%`);
-  const scale = useTransform(springOpen, (value) => 1 + value * 0.2);
-  const shadowScale = useTransform(springOpen, (value) => 1 + value * 1.1);
-  const coverRotate = useTransform(
-    [springPeek, springOpen],
-    ([p, o]: number[]) => -Math.max(p * MOTION.bookOpen, o * 178),
-  );
+  const start = MOTION.delays.essay;
+  const essay = ESSAYS[index];
+  const following = (index + 1) % ESSAYS.length;
+  const playing = started && onScreen && !reduceMotion && !picked && !hovered && !focused && ESSAYS.length > 1;
 
-  const turnActive = finePointer && !reduceMotion;
-  const { delays } = MOTION;
-  const book = BOOKS[index];
-  const CoverArt = COVER_ART[book.art];
-  const href = book.href ?? BOOK_CARD.href;
-  const external = /^https?:/.test(href);
-
-  // The cover's colours, handed to the book's CSS so one set of styles draws every cover
-  const coverStyle = {
-    rotateY,
-    rotateX,
-    x: shiftX,
-    scale,
-    "--ea-cover": book.colors.cover,
-    "--ea-cover-type": book.colors.type,
-    "--ea-spine": book.colors.spine,
-  } as MotionStyle;
-
-  const closeBook = useCallback(() => {
-    setOpen(false);
-    openness.set(0);
-  }, [openness]);
-
-  // Escape closes the open book without moving on
   useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeBook();
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [open, closeBook]);
-
-  // The pending swap is cancelled if the card goes away
-  useEffect(
-    () => () => {
-      if (swapRef.current) window.clearTimeout(swapRef.current);
-    },
-    [],
-  );
-
-  // Closed: opens the book. Open: closes it, and once the cover has shut the next book takes its place
-  const handleClick = () => {
-    peek.set(0);
-    if (!open) {
-      setOpen(true);
-      if (reduceMotion) springOpen.jump(1);
-      openness.set(1);
-      return;
-    }
-    closeBook();
-    if (reduceMotion) springOpen.jump(0);
-    swapRef.current = window.setTimeout(
-      () => {
-        setCycled(true);
-        setIndex((current) => (current + 1) % BOOKS.length);
-      },
-      reduceMotion ? 0 : 650,
-    );
-  };
-
-  /**
-   * The books slide on by themselves, one every few seconds, unless the card is hovered or a book is open. Off
-   * screen or in a hidden tab the wait holds, and shownRef keeps how long the book had been shown
-   */
-  useEffect(() => {
-    if (!started || hovered || open || reduceMotion || !onScreen || BOOKS.length < 2) return;
-    const shown = shownRef.current?.index === index ? shownRef.current.ms : 0;
-    const begun = performance.now() - shown;
-    const timer = window.setTimeout(
-      () => {
-        setCycled(true);
-        setIndex((current) => (current + 1) % BOOKS.length);
-      },
-      Math.max(0, MOTION.bookCycle * 1000 - shown),
-    );
-    return () => {
-      shownRef.current = { index, ms: performance.now() - begun };
-      window.clearTimeout(timer);
-    };
-  }, [started, hovered, open, reduceMotion, onScreen, index, BOOKS.length, MOTION.bookCycle]);
-
-  // A hover or an open book starts the next wait from the beginning
-  useEffect(() => {
-    shownRef.current = null;
-  }, [hovered, open]);
-
-  const handlePointerEnter = () => {
-    setHovered(true);
-    if (turnActive && !open) peek.set(1);
-  };
+    if (!playing) return;
+    const timer = window.setTimeout(() => setIndex(following), MOTION.essayCycle * 1000);
+    return () => window.clearTimeout(timer);
+  }, [playing, following, MOTION.essayCycle]);
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!turnActive) return;
+    if (event.pointerType !== "mouse") return;
     const rect = event.currentTarget.getBoundingClientRect();
-    pointerX.set(((event.clientX - rect.left) / rect.width) * 2 - 1);
-    pointerY.set(((event.clientY - rect.top) / rect.height) * 2 - 1);
-  };
-
-  const handlePointerLeave = () => {
-    setHovered(false);
-    pointerX.set(0);
-    pointerY.set(0);
-    peek.set(0);
+    pointer.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.current.y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
   };
 
   return (
-    <figure className="ea-book">
+    <figure
+      className="ea-essay"
+      onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+    >
       <m.button
         type="button"
-        aria-expanded={open}
-        aria-label={`${open ? BOOK_CARD.close : BOOK_CARD.open}: ${book.title}`}
-        className="ea-book-frame block w-full overflow-hidden"
-        initial={{ opacity: 0, transform: "translateY(18px)" }}
-        animate={started ? { opacity: 1, transform: "translateY(0px)" } : undefined}
-        transition={reveal(reduceMotion, delays.book, 1.05)}
-        onPointerEnter={handlePointerEnter}
+        aria-label={`Show the next essay: ${ESSAYS[following].title}`}
+        className="ea-essay-frame block w-full"
+        initial={{ opacity: 0 }}
+        animate={started ? { opacity: 1 } : undefined}
+        transition={reveal(reduceMotion, start, 1.05)}
         onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        onClick={handleClick}
+        onPointerLeave={() => {
+          pointer.current.x = 0;
+          pointer.current.y = 0;
+        }}
+        onClick={() => {
+          setPicked(true);
+          setIndex(following);
+        }}
       >
-        <span aria-hidden className="ea-book-stage">
-          <m.span className="ea-book-shadow" style={{ scaleX: shadowScale }} />
-          {/* A carousel: the book glides out to the left while the next glides in from the right */}
-          <AnimatePresence initial={false}>
-            <m.span
-              key={index}
-              className="ea-book-slot"
-              initial={{ transform: "translateX(100%)" }}
-              animate={{ transform: "translateX(0%)" }}
-              exit={{ transform: "translateX(-100%)" }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: [0.65, 0, 0.35, 1] }}
-            >
-              <m.span
-                className="ea-book-3d"
-                style={coverStyle}
-                initial={cycled ? false : { y: "18%", opacity: 0 }}
-                animate={started ? { y: "0%", opacity: 1 } : undefined}
-                transition={reveal(reduceMotion, delays.book + 0.35, 1.1)}
-              >
-                <span className="ea-book-back" />
-                <span className="ea-book-edge" />
-                <span className="ea-book-spine">
-                  <span>{book.spine ?? book.title}</span>
-                </span>
-                <span className="ea-book-page">
-                  <span className="ea-book-page-text">{book.text}</span>
-                  <span className="ea-book-folio">{BOOK_CARD.folio}</span>
-                </span>
-                {/* The hinge holds the cover at the book's front face; the cover inside it swings over */}
-                <span className="ea-book-hinge">
-                  <m.span className="ea-book-cover" style={{ rotateY: coverRotate }}>
-                    <span className="ea-book-cover-front">
-                      <CoverArt className="ea-book-art" />
-                      <span className="ea-book-title">
-                        {book.coverLines.map((line) => (
-                          <span key={line} className="block">
-                            {line}
-                          </span>
-                        ))}
-                      </span>
-                      <span className="ea-book-byline">
-                        <span>{`${NAME.first} ${NAME.last}`.trim()}</span>
-                      </span>
-                    </span>
-                    {/* The inside of the cover, facing the reader once it has swung over */}
-                    <span className="ea-book-cover-inside">
-                      <span className="ea-book-page-chapter">{book.chapter}</span>
-                      <span className="ea-book-inside-title">{book.chapterTitle}</span>
-                    </span>
-                  </m.span>
-                </span>
-              </m.span>
-            </m.span>
-          </AnimatePresence>
-        </span>
+        <Sculpture shape={essay.shape} running={started && onScreen} still={reduceMotion} pointer={pointer} />
       </m.button>
-      <p className="sr-only" aria-live="polite">
-        {open ? `${book.title}. ${book.chapter}: ${book.chapterTitle}. ${book.text}` : ""}
-      </p>
 
-      <figcaption className="ea-book-caption flex items-center gap-3">
+      <m.figcaption
+        className="ea-essay-caption flex items-center gap-3"
+        initial={{ opacity: 0 }}
+        animate={started ? { opacity: 1 } : undefined}
+        transition={reveal(reduceMotion, start + 0.45, 0.8)}
+      >
         <m.span
-          className="ea-book-label text-ea-ink mr-auto text-[15px] font-medium whitespace-nowrap"
-          initial={{ opacity: 0, transform: "translateX(-12px)" }}
-          animate={started ? { opacity: 1, transform: "translateX(0px)" } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
+          key={essay.title}
+          className="flex flex-1 items-center justify-between gap-3"
+          initial={reduceMotion ? false : { opacity: 0, transform: "translateY(6px)" }}
+          animate={{ opacity: 1, transform: "translateY(0px)" }}
+          transition={reveal(reduceMotion, 0, 0.8)}
         >
-          <m.span
-            key={index}
-            className="block"
-            initial={{ opacity: 0, transform: "translateY(6px)" }}
-            animate={{ opacity: 1, transform: "translateY(0px)" }}
-          >
-            {book.label}
-          </m.span>
-        </m.span>
-        <m.span
-          className="ea-book-topics text-ea-muted text-[13px] whitespace-nowrap"
-          initial={{ opacity: 0 }}
-          animate={started ? { opacity: 1 } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
-        >
-          <m.span
-            key={index}
-            className="block"
-            initial={{ opacity: 0, transform: "translateY(6px)" }}
-            animate={{ opacity: 1, transform: "translateY(0px)" }}
-          >
-            {book.topics.map((topic, position) => (
-              <Fragment key={topic}>
+          <span className="ea-essay-label text-ea-ink text-[15px] font-medium whitespace-nowrap">{essay.label}</span>
+          <span className="ea-essay-details text-ea-muted text-[13px] whitespace-nowrap">
+            {essay.details.map((detail, position) => (
+              <Fragment key={detail}>
                 {position > 0 && (
                   <span aria-hidden className="text-ea-accent">
                     {" / "}
                   </span>
                 )}
-                {topic}
+                {detail}
               </Fragment>
             ))}
-          </m.span>
+          </span>
         </m.span>
-        <m.a
-          href={href}
-          target={external ? "_blank" : undefined}
-          rel={external ? "noreferrer" : undefined}
-          aria-label={`Read ${book.title}`}
-          className="ea-book-arrow relative shrink-0 rounded-full after:absolute after:-inset-2"
-          initial={{ transform: "scale(0) rotate(-90deg)" }}
-          animate={started ? { transform: "scale(1) rotate(0deg)" } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.7, 0.7)}
+        <a
+          href={essay.href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Read ${essay.title}`}
+          className="ea-essay-arrow relative shrink-0 rounded-full after:absolute after:-inset-2"
         >
-          {/* An arrow disc that swaps its arrow for a fresh one when the book is hovered */}
+          {/* An arrow disc that swaps its arrow for a fresh one when the essay is hovered */}
           <span className="ea-cta-mark ea-cta-diagonal">
             <ArrowUpRight aria-hidden className="ea-cta-arrow ea-cta-arrow-out" strokeWidth={2} />
             <ArrowUpRight aria-hidden className="ea-cta-arrow ea-cta-arrow-in" strokeWidth={2} />
           </span>
-        </m.a>
-      </figcaption>
+        </a>
+      </m.figcaption>
     </figure>
   );
 };
@@ -976,7 +811,7 @@ const SPOT_SPRING = { stiffness: 380, damping: 36, mass: 0.6 };
 
 /**
  * The spotlight's filters, applied in CSS by id. ea-ink-duotone maps the portrait's brightness from ink through a
- * warm dark grey (so the coat keeps its texture) and the accent to the page colour. ea-ink-outline keeps only a
+ * warm dark grey (so the coat keeps its texture) and the accent to a warm white. ea-ink-outline keeps only a
  * 2px band inside each letter's silhouette; built from the silhouette rather than a stroke, so the overlapping
  * shapes inside a letter of a variable font never draw extra lines.
  */
@@ -987,7 +822,7 @@ const InkFilters = () => (
         type="matrix"
         values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
       />
-      {/* Ink, a warm dark grey, the site's emerald (accent-500), then the page */}
+      {/* Ink, a warm dark grey, the site's emerald (accent-500), then a warm white */}
       <feComponentTransfer>
         <feFuncR type="table" tableValues="0.090 0.25 0.062 0.965" />
         <feFuncG type="table" tableValues="0.078 0.215 0.718 0.957" />
@@ -1002,12 +837,12 @@ const InkFilters = () => (
 );
 
 /**
- * Painted back to front: the giant name, the book and the letter, then the portrait. With a mouse, the portrait
+ * Painted back to front: the giant name, the essay and the questions, then the portrait. With a mouse, the portrait
  * and the name drift apart a little for depth, and a spotlight follows the cursor: inside it the name turns to
  * outlined type and the portrait to an ink-and-emerald duotone, like a light passed over a printer's proof.
  */
 const AuthorSection = ({ id, className }: { id?: string; className?: string }) => {
-  const { BOOKS, LETTER, MOTION, NAME, PORTRAIT } = useElias();
+  const { ESSAYS, MOTION, NAME, PORTRAIT, QUESTIONS } = useElias();
   const [inView, setInView] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const [spotReady, setSpotReady] = useState(false);
@@ -1132,14 +967,14 @@ const AuthorSection = ({ id, className }: { id?: string; className?: string }) =
   };
 
   // Read by the composition's CSS: the spotlight, the name's measured widths, the portrait's proportion and
-  // whether a book sits beside the name
+  // whether an essay sits beside the name
   const canvasStyle = {
     "--ea-spot-x": spotXVar,
     "--ea-spot-y": spotYVar,
     "--ea-spot-r": spotRadiusVar,
     ...(nameEm && { "--ea-first-em": nameEm.first, "--ea-last-em": nameEm.last }),
     ...(PORTRAIT && { "--ea-coat": PORTRAIT.width / PORTRAIT.height }),
-    "--ea-has-book": BOOKS.length > 0 ? 1 : 0,
+    "--ea-has-essay": ESSAYS.length > 0 ? 1 : 0,
   } as MotionStyle;
 
   return (
@@ -1149,7 +984,7 @@ const AuthorSection = ({ id, className }: { id?: string; className?: string }) =
       aria-labelledby={headingId}
       data-slot="elias"
       data-reveal-skip
-      // Its links and the letter sit on the bottom edge, so the site's bottom glass steps aside here
+      // Its links and the questions sit near the bottom edge, so the site's bottom glass steps aside here
       data-glass-off
       className={cn("ea-hero bg-ea-page text-ea-ink font-ea-sans relative", className)}
       onPointerMove={handlePointerMove}
@@ -1224,8 +1059,8 @@ const AuthorSection = ({ id, className }: { id?: string; className?: string }) =
 
             <AuthorIntro />
             <OnScreenContext.Provider value={onScreen}>
-              {LETTER && LETTER.messages.length > 0 && <TomorrowLetter letter={LETTER} />}
-              {BOOKS.length > 0 && <FeaturedBook />}
+              {QUESTIONS && QUESTIONS.items.length > 0 && <Questions questions={QUESTIONS} />}
+              {ESSAYS.length > 0 && <FeaturedEssay />}
             </OnScreenContext.Provider>
             <SocialLinks />
           </m.div>
@@ -1238,22 +1073,17 @@ const AuthorSection = ({ id, className }: { id?: string; className?: string }) =
 /* ----------------------------- Styles ----------------------------- */
 
 const BLOCK_CSS = `
-/* The block's tokens: the Elias palette and faces, with the site's emerald (accent-500) as the accent */
+/* The block's tokens: the Elias faces on the site's own black, white and emerald (accent-500) */
 [data-slot='elias'] {
-  --color-ea-page: #f6f4f0;
+  --color-ea-page: hsl(var(--night));
   --color-ea-accent: hsl(var(--accent-500));
-  --color-ea-ink: #171412;
-  --color-ea-muted: #77716e;
-  --color-ea-paper: #efe9df;
-  /* The letter and the books' pages */
-  --color-ea-sheet: #fbf9f5;
-  --color-ea-sheet-ink: #171412;
-  --color-ea-sheet-muted: #77716e;
-  --color-ea-sheet-accent: hsl(var(--accent-500));
+  --color-ea-ink: hsl(var(--snow));
+  --color-ea-muted: hsl(var(--muted));
+  /* Points and small marks, a step brighter than the accent so they carry on black */
+  --color-ea-spark: hsl(var(--accent-400));
 
   --font-ea-display: 'Inter', var(--font-body);
   --font-ea-sans: 'Figtree', var(--font-body);
-  --font-ea-mono: 'IBM Plex Mono', var(--font-mono);
 }
 
 .bg-ea-page { background-color: var(--color-ea-page); }
@@ -1292,7 +1122,7 @@ const BLOCK_CSS = `
 
 /**
  * Phones and tablets: the name and portrait form one framed figure, the portrait standing on a sheet of paper;
- * the introduction, the book, the letter and the links follow it. The top clears the site's floating nav.
+ * the introduction, the essay, the questions and the links follow it. The top clears the site's floating nav.
  */
 .ea-stage {
   padding-block: 112px 64px;
@@ -1305,7 +1135,7 @@ const BLOCK_CSS = `
     'figure'
     'intro'
     'pad'
-    'book'
+    'essay'
     'socials';
   row-gap: 40px;
 }
@@ -1355,7 +1185,8 @@ const BLOCK_CSS = `
   height: 60cqw;
   margin: 3cqw 0 0 auto;
   border-radius: 10px 10px 0 0;
-  background: var(--color-ea-paper);
+  /* Lit from above, so the dark coat stands out from it */
+  background: linear-gradient(to bottom, hsl(var(--snow) / 0.26), hsl(var(--snow) / 0.1));
 }
 
 .ea-portrait {
@@ -1400,20 +1231,26 @@ const BLOCK_CSS = `
   line-height: 1.55;
 }
 
-.ea-book {
-  grid-area: book;
+.ea-essay {
+  grid-area: essay;
   margin: 0;
 }
 
-.ea-book-frame {
+.ea-essay-frame {
   position: relative;
   aspect-ratio: 324 / 207;
   border-radius: 10px;
-  background: var(--color-ea-paper);
-  container-type: size;
+  cursor: pointer;
 }
 
-.ea-book-caption {
+.ea-essay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ea-essay-caption {
   margin-top: 12px;
 }
 
@@ -1426,7 +1263,7 @@ const BLOCK_CSS = `
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       'figure figure'
-      'intro book'
+      'intro essay'
       'pad pad'
       'socials socials';
     column-gap: 32px;
@@ -1438,8 +1275,8 @@ const BLOCK_CSS = `
 }
 
 /**
- * The letter to tomorrow. The area holds one view at a time: the letter sheet or the sealed envelope. The sheet
- * is paper, tipped slightly as if just set down.
+ * The questions: a heading with numbered marks beside it, then one question in large type and its button. Tall
+ * enough for the longest one, so nothing after it moves as they change.
  */
 .ea-pad {
   grid-area: pad;
@@ -1450,264 +1287,90 @@ const BLOCK_CSS = `
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 380px;
+  min-height: 280px;
 }
 
-.ea-letter-sheet,
-.ea-letter-envelope-view {
-  position: relative;
+.ea-questions-head {
   display: flex;
-  flex: 1;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid hsl(var(--line));
 }
 
-.ea-letter-sheet {
-  padding: 24px 22px 18px;
-  border-radius: 4px;
-  background: var(--color-ea-sheet);
-  color: var(--color-ea-sheet-ink);
-  box-shadow: 0 18px 40px -18px rgb(23 20 18 / 0.45);
-}
-
-.ea-letter-eyebrow {
-  padding-right: 64px;
-  color: var(--color-ea-sheet-muted);
+.ea-questions-eyebrow {
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
-.ea-letter-envelope-view .ea-letter-eyebrow {
-  padding-right: 0;
-  color: var(--color-ea-muted);
+.ea-questions-marks {
+  display: flex;
+  margin-right: -12px;
 }
 
-.ea-letter-stamp {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  padding: 0 0 0 0.16em;
-  border: 2px solid var(--color-ea-sheet-accent);
-  border-radius: 50%;
-  color: var(--color-ea-sheet-accent);
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  transform: rotate(12deg);
-  opacity: 0.35;
-  transition:
-    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 0.3s,
-    color 0.3s,
-    opacity 0.4s;
-}
-
-/* Dim while the letter is being typed, full once it is finished, and pressed flat as it seals */
-.ea-letter-stamp.is-ready {
-  opacity: 1;
-}
-
-.ea-letter-stamp.is-pressed {
-  background: var(--color-ea-sheet-accent);
-  color: var(--color-ea-sheet);
-  transform: rotate(0deg) scale(0.86);
-}
-
-.ea-letter-greeting {
-  display: block;
-  margin-top: 20px;
-  font-family: var(--font-ea-mono);
-  font-size: 17px;
-}
-
-.ea-letter-field {
-  flex: 1;
-  width: 100%;
-  min-height: 84px;
-  margin-top: 4px;
-  font-family: var(--font-ea-mono);
-  font-size: 17px;
-  line-height: 1.65;
-}
-
-.ea-letter-read {
-  white-space: pre-wrap;
-}
-
-/* The typewriter's caret: a block that blinks after the last typed character */
-.ea-letter-caret {
-  display: inline-block;
-  width: 0.55em;
-  height: 1.1em;
-  margin-left: 2px;
-  background: var(--color-ea-sheet-accent);
-  vertical-align: -0.2em;
-  animation: ea-caret 1s steps(2, jump-none) infinite;
-}
-
-@keyframes ea-caret {
-  50% {
-    opacity: 0;
-  }
-}
-
-.ea-letter-meta {
-  margin-top: auto;
-  color: var(--color-ea-sheet-muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.ea-letter-envelope-view {
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  text-align: center;
-}
-
-/**
- * The envelope from the back: paper body, two side folds and a bottom fold meeting under a top flap hinged at
- * the top edge. Sized in its own width (cqw) so the seal and postmark keep their proportions.
- */
-.ea-envelope {
+.ea-questions-mark {
   position: relative;
-  display: block;
-  width: min(100%, 320px);
-  aspect-ratio: 1.62;
-  border-radius: 6px;
-  background: #e6dccb;
-  box-shadow:
-    0 22px 40px -22px rgb(23 20 18 / 0.55),
-    0 2px 6px -2px rgb(23 20 18 / 0.18);
-  container-type: inline-size;
-  perspective: 900px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--color-ea-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.ea-envelope > span {
-  position: absolute;
+.ea-questions-mark[aria-pressed='true'] {
+  color: var(--color-ea-ink);
 }
 
-/* The letter being packed: a folded sheet with a few typed lines */
-.ea-envelope-letter {
-  inset: 6% 7% auto;
-  height: 86%;
-  border-radius: 3px;
-  background:
-    repeating-linear-gradient(to bottom, transparent 0 9cqw, rgb(23 20 18 / 0.22) 9cqw 9.6cqw) 12% 22% / 62% 40% no-repeat,
-    var(--color-ea-sheet);
-  box-shadow: 0 2px 6px rgb(23 20 18 / 0.15);
-}
-
-.ea-envelope-side {
-  inset: 0;
-  border-radius: 6px;
-  background: #ece3d4;
-}
-
-.ea-envelope-left {
-  clip-path: polygon(0 0, 52% 56%, 0 100%);
-}
-
-.ea-envelope-right {
-  clip-path: polygon(100% 0, 48% 56%, 100% 100%);
-}
-
-.ea-envelope-bottom {
-  inset: 0;
-  border-radius: 6px;
-  background: #f4eee4;
-  clip-path: polygon(0 100%, 50% 47%, 100% 100%);
-}
-
-/* The flap's soft shadow comes from a filter on its wrapper, since a clip-path would cut a box-shadow off */
-.ea-envelope-flap {
-  inset: 0 0 auto;
-  height: 60%;
-  filter: drop-shadow(0 3px 3px rgb(23 20 18 / 0.18));
-  transform-origin: top center;
-}
-
-.ea-envelope-flap-shape {
-  position: absolute;
-  inset: 0;
-  border-radius: 6px 6px 0 0;
-  background: linear-gradient(to bottom, #ddd0bb, #e3d7c4);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-
-/* The wax seal, pressed where the flap's tip meets the folds */
-.ea-wax-seal {
-  top: 60%;
-  left: 50%;
-  display: grid;
-  place-items: center;
-  width: 17cqw;
-  aspect-ratio: 1;
-  margin: -8.5cqw 0 0 -8.5cqw;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, hsl(var(--accent-300)), hsl(var(--accent-500)) 55%, hsl(var(--accent-900)));
-  box-shadow:
-    0 3px 6px rgb(23 20 18 / 0.3),
-    inset 0 0 0 0.9cqw rgb(255 255 255 / 0.16);
-  color: rgb(246 244 240 / 0.9);
-  font-size: 7.5cqw;
-  font-weight: 900;
-  line-height: 1;
-}
-
-/* A round postmark on the bottom fold, with cancellation bars running off to its left */
-.ea-postmark {
-  right: 7%;
-  bottom: 9%;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  width: 23cqw;
-  aspect-ratio: 1;
-  border: 0.5cqw solid var(--color-ea-sheet-accent);
-  border-radius: 50%;
-  color: var(--color-ea-sheet-accent);
-  font-size: 2.6cqw;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  opacity: 0.88;
-}
-
-.ea-postmark::before {
+/* The current mark's underline sits on the heading's hairline */
+.ea-questions-mark::after {
   content: '';
   position: absolute;
-  inset: 7%;
-  border: 0.25cqw solid currentColor;
-  border-radius: 50%;
+  right: 12px;
+  bottom: -1px;
+  left: 12px;
+  height: 2px;
+  background: var(--color-ea-spark);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.ea-postmark::after {
-  content: '';
-  position: absolute;
-  top: 30%;
-  right: 100%;
-  width: 26cqw;
-  height: 40%;
-  background: repeating-linear-gradient(to bottom, currentColor 0 0.4cqw, transparent 0.4cqw 2.2cqw);
-  opacity: 0.7;
+.ea-questions-mark[aria-pressed='true']::after {
+  transform: scaleX(1);
 }
 
-.ea-postmark-date {
-  font-family: var(--font-ea-mono);
-  font-weight: 400;
-  letter-spacing: 0.04em;
+.ea-question {
+  margin-top: 28px;
+  font-family: var(--font-ea-display);
+  font-size: clamp(30px, 8.6vw, 56px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.ea-question-lit .ea-lit {
+  animation: ea-light 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ea-ask {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 20px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+@keyframes ea-light {
+  from {
+    opacity: 0.14;
+  }
 }
 
 /**
@@ -1731,11 +1394,11 @@ const BLOCK_CSS = `
   /**
    * --ea-u follows the width, but on a wide, short window it follows the height instead, never under 80% of the
    * width's unit. --ea-slack is the height beyond the composition's minimum: a small share opens above the name
-   * and the rest lengthens the portrait and the letter, which both run to the bottom edge. The portrait stops at
+   * and the rest lengthens the portrait, which runs to the bottom edge, and gives the questions room. The portrait stops at
    * 738 units; past that the name moves down so the head stays over the first line.
    *
    * The name lines take the design's sizes (302 and 225 units), or smaller when a longer name would run under
-   * the book or off the edge; the second line is never set larger than the first.
+   * the essay or off the edge; the second line is never set larger than the first.
    */
   .ea-canvas {
     --ea-u: max(min(100cqw / 1280, (100cqh - 40px) / 621), 100cqw / 1600);
@@ -1745,19 +1408,32 @@ const BLOCK_CSS = `
     --ea-portrait-left: max(100cqw - 1070 * var(--ea-u), 221px);
     --ea-top: max(10 * var(--ea-u) + var(--ea-slack) * 0.15, 100cqh - var(--ea-portrait-max) - var(--ea-head));
     --ea-portrait-h: min(100cqh - var(--ea-top) - var(--ea-head), var(--ea-portrait-max));
-    --ea-book-room: calc(368 * var(--ea-u) * var(--ea-has-book, 1));
-    --ea-first-size: min(302 * var(--ea-u), (100cqw - var(--ea-book-room)) / var(--ea-first-em, 3));
+    --ea-essay-room: calc(368 * var(--ea-u) * var(--ea-has-essay, 1));
+    --ea-first-size: min(302 * var(--ea-u), (100cqw - var(--ea-essay-room)) / var(--ea-first-em, 3));
     --ea-last-size: min(225 * var(--ea-u), var(--ea-first-size), 99cqw / var(--ea-last-em, 3));
     /* The name's two lines: the first line's cap top, the second's, then the second's baseline. The second line
-       never starts higher than the design's, so it stays clear of the book and its caption */
+       never starts higher than the design's, so it stays clear of the essay and its caption */
     --ea-last-top: calc(
-      var(--ea-top) + max(var(--ea-first-size) * 0.801, 242 * var(--ea-u) * var(--ea-has-book, 1))
+      var(--ea-top) + max(var(--ea-first-size) * 0.801, 242 * var(--ea-u) * var(--ea-has-essay, 1))
     );
     --ea-last-base: calc(var(--ea-last-top) + var(--ea-last-size) * 0.729);
     position: absolute;
     inset: 0;
     display: block;
     container-type: size;
+  }
+
+  /* A soft neutral light behind the portrait, so the dark hair and coat stand out from the black */
+  .ea-canvas::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    top: calc(100% - var(--ea-portrait-h) * 1.08);
+    left: calc(var(--ea-portrait-left) - var(--ea-portrait-h) * 0.135);
+    width: calc(var(--ea-portrait-h) * 1.2);
+    height: var(--ea-portrait-h);
+    background: radial-gradient(closest-side, hsl(var(--snow) / 0.2), transparent);
+    pointer-events: none;
   }
 
   .ea-figure {
@@ -1853,17 +1529,17 @@ const BLOCK_CSS = `
     display: none;
   }
 
-  /* Fills the space under the second line, sharing the book's right edge; the letter runs off the bottom edge */
+  /* Fills the space under the second line, sharing the essay's right edge, and ends just above the bottom edge */
   .ea-pad {
     position: absolute;
     z-index: 1;
     top: calc(var(--ea-last-base) + 16 * var(--ea-u));
     left: calc(620 * var(--ea-u));
     width: calc(100% - 620 * var(--ea-u));
-    height: calc(100% - var(--ea-last-base) - 16 * var(--ea-u));
+    height: calc(100% - var(--ea-last-base) - 56 * var(--ea-u));
   }
 
-  /* The letter starts clear of the portrait, which drifts up to 14px with the cursor */
+  /* The questions start clear of the portrait, which drifts up to 14px with the cursor */
   .ea-pad-inner {
     min-height: 0;
     padding: calc(14 * var(--ea-u)) calc(18 * var(--ea-u)) 0
@@ -1873,36 +1549,18 @@ const BLOCK_CSS = `
       );
   }
 
-  .ea-letter-sheet {
-    padding: calc(24 * var(--ea-u)) calc(26 * var(--ea-u)) calc(18 * var(--ea-u));
-    border-radius: 4px 4px 0 0;
-  }
-
-  .ea-letter-eyebrow,
-  .ea-letter-meta {
+  .ea-questions-eyebrow {
     font-size: max(12px, 11 * var(--ea-u));
   }
 
-  .ea-letter-stamp {
-    top: calc(16 * var(--ea-u));
-    right: calc(18 * var(--ea-u));
-    width: max(64px, 78 * var(--ea-u));
-    height: max(64px, 78 * var(--ea-u));
-    font-size: max(9px, 10.5 * var(--ea-u));
+  .ea-question {
+    margin-top: calc(20 * var(--ea-u));
+    font-size: max(26px, 40 * var(--ea-u));
   }
 
-  .ea-letter-greeting {
-    margin-top: calc(22 * var(--ea-u));
-    font-size: max(14px, 18 * var(--ea-u));
-  }
-
-  .ea-letter-field {
-    min-height: 0;
-    font-size: max(14px, 18 * var(--ea-u));
-  }
-
-  .ea-envelope {
-    width: min(100%, 330 * var(--ea-u));
+  .ea-ask {
+    margin-top: calc(12 * var(--ea-u));
+    font-size: max(14px, 15 * var(--ea-u));
   }
 
   /* Stands on the bottom edge with the top of its head under the top of the first line */
@@ -1911,6 +1569,9 @@ const BLOCK_CSS = `
     top: calc(100% - var(--ea-portrait-h));
     left: var(--ea-portrait-left);
     height: var(--ea-portrait-h);
+    /* The next section is black too, so the coat fades out instead of ending in a hard line */
+    mask-image: linear-gradient(to top, transparent, #000 calc(120 * var(--ea-u)));
+    -webkit-mask-image: linear-gradient(to top, transparent, #000 calc(120 * var(--ea-u)));
   }
 
   .ea-intro {
@@ -1947,7 +1608,7 @@ const BLOCK_CSS = `
   }
 
   /* Beside the first line, its caption ending just above the second */
-  .ea-book {
+  .ea-essay {
     position: absolute;
     z-index: 1;
     top: var(--ea-top);
@@ -1955,22 +1616,23 @@ const BLOCK_CSS = `
     width: calc(344 * var(--ea-u));
   }
 
-  .ea-book-frame {
+  .ea-essay-frame {
     border-radius: calc(12 * var(--ea-u));
-    height: calc(200 * var(--ea-u));
+    /* A little shorter at the smallest scale, where the caption under it stops shrinking */
+    height: min(200 * var(--ea-u), 242 * var(--ea-u) - 36px);
     aspect-ratio: auto;
   }
 
-  .ea-book-caption {
+  .ea-essay-caption {
     gap: calc(10 * var(--ea-u));
     margin-top: calc(8 * var(--ea-u));
   }
 
-  .ea-book-label {
+  .ea-essay-label {
     font-size: max(13px, 14 * var(--ea-u));
   }
 
-  .ea-book-topics {
+  .ea-essay-details {
     font-size: max(12px, 12.5 * var(--ea-u));
   }
 
@@ -2007,16 +1669,18 @@ const BLOCK_CSS = `
     transform-origin: left;
   }
 
-  .ea-book:hover .ea-book-arrow .ea-cta-arrow-out {
+  .ea-ask:hover .ea-cta-arrow-out,
+  .ea-essay:hover .ea-essay-arrow .ea-cta-arrow-out {
     transform: translate(160%, -160%);
   }
 
-  .ea-book:hover .ea-book-arrow .ea-cta-arrow-in {
+  .ea-ask:hover .ea-cta-arrow-in,
+  .ea-essay:hover .ea-essay-arrow .ea-cta-arrow-in {
     transform: translate(0, 0);
   }
 }
 
-/* The book's arrow: an accent disc whose arrow leaves as a fresh one slides in */
+/* The essay's arrow: an accent disc whose arrow leaves as a fresh one slides in */
 .ea-cta-mark {
   --ea-cta-mark: clamp(28px, 28 * var(--ea-u, 1px), 32px);
   position: relative;
@@ -2041,220 +1705,16 @@ const BLOCK_CSS = `
   transform: translate(-160%, 160%);
 }
 
-.ea-book-arrow:focus-visible {
+.ea-essay-frame:focus-visible,
+.ea-questions-mark:focus-visible,
+.ea-ask:focus-visible,
+.ea-essay-arrow:focus-visible {
   outline: 2px solid var(--color-ea-accent);
   outline-offset: 3px;
 }
 
-/**
- * The code-built hardcover, sized from its frame (cqh) so it keeps its proportion at every width: back, page
- * edges, spine, the first page, and a cover hinged on its left edge so it can swing open
- */
-.ea-book-slot {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  transform-style: preserve-3d;
-}
-
-.ea-book-stage {
-  position: absolute;
-  inset: 0;
-  text-align: left;
-  display: grid;
-  place-items: center;
-  perspective: 900px;
-}
-
-.ea-book-shadow {
-  position: absolute;
-  bottom: 9cqh;
-  width: 46cqh;
-  height: 7cqh;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(23 20 18 / 0.35), transparent);
-  filter: blur(4px);
-}
-
-.ea-book-3d {
-  --ea-book-depth: 9cqh;
-  position: relative;
-  display: block;
-  height: 74cqh;
-  aspect-ratio: 0.72;
-  transform-style: preserve-3d;
-}
-
-.ea-book-3d > span {
-  position: absolute;
-}
-
-.ea-book-back {
-  display: block;
-  inset: 0;
-  border-radius: 2px 5px 5px 2px;
-  background: color-mix(in srgb, var(--ea-cover, #171412) 78%, black);
-  transform: translateZ(calc(var(--ea-book-depth) / -2));
-}
-
-/* The page block's fore-edge, finely ruled like stacked leaves */
-.ea-book-edge {
-  display: block;
-  top: 2%;
-  right: 0;
-  width: var(--ea-book-depth);
-  height: 96%;
-  background: repeating-linear-gradient(to right, #f3eee6 0 1.5px, #ddd5c8 1.5px 2.5px);
-  transform: translateX(50%) rotateY(90deg);
-}
-
-.ea-book-spine {
-  top: 0;
-  left: 0;
-  width: var(--ea-book-depth);
-  height: 100%;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: var(--ea-spine);
-  transform: translateX(-50%) rotateY(-90deg);
-}
-
-.ea-book-spine > span {
-  color: var(--ea-cover-type);
-  font-size: 3.4cqh;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transform: rotate(90deg);
-}
-
-.ea-book-page {
-  inset: 2% 3% 2% 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2.5cqh;
-  padding: 0 10% 0 14%;
-  background: linear-gradient(to right, rgb(23 20 18 / 0.12), transparent 14%), var(--color-ea-sheet);
-  transform: translateZ(calc(var(--ea-book-depth) / 2 - 2px));
-}
-
-.ea-book-page-chapter {
-  color: var(--color-ea-sheet-accent);
-  font-size: 3cqh;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.ea-book-page-text {
-  color: #2a2522;
-  font-size: 3.8cqh;
-  line-height: 1.5;
-}
-
-.ea-book-folio {
-  position: absolute;
-  bottom: 6%;
-  left: 0;
-  right: 0;
-  color: var(--color-ea-sheet-muted);
-  font-size: 3cqh;
-  text-align: center;
-}
-
-/* Motion writes the cover's whole transform as it swings, so the front-face depth lives on this wrapper */
-.ea-book-hinge {
-  inset: 0;
-  transform: translateZ(calc(var(--ea-book-depth) / 2));
-  transform-style: preserve-3d;
-}
-
-.ea-book-cover {
-  position: absolute;
-  inset: 0;
-  transform-origin: left center;
-  transform-style: preserve-3d;
-}
-
-/* The cover's two faces: the front, and the inside that faces the reader once the cover has swung over */
-.ea-book-cover-front,
-.ea-book-cover-inside {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  backface-visibility: hidden;
-}
-
-.ea-book-cover-front {
-  justify-content: space-between;
-  padding: 11% 10% 9%;
-  border-radius: 2px 5px 5px 2px;
-  overflow: hidden;
-  background: var(--ea-cover);
-  color: var(--ea-cover-type);
-  box-shadow: inset 3px 0 0 rgb(255 255 255 / 0.25);
-}
-
-.ea-book-cover-inside {
-  justify-content: center;
-  gap: 2.5cqh;
-  padding: 0 12%;
-  border-radius: 5px 2px 2px 5px;
-  background: linear-gradient(to left, rgb(23 20 18 / 0.12), transparent 14%), var(--color-ea-sheet);
-  transform: rotateY(180deg);
-}
-
-.ea-book-inside-title {
-  color: var(--color-ea-sheet-ink);
-  font-family: var(--font-ea-display);
-  font-size: 8cqh;
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-}
-
-.ea-book-title {
-  font-family: var(--font-ea-display);
-  font-size: 9.6cqh;
-  font-weight: 900;
-  line-height: 0.92;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-}
-
-.ea-book-byline {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  font-size: 2.8cqh;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-}
-
-/* The cover's illustration fills the board behind the title and byline */
-.ea-book-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-}
-
-.ea-book-title,
-.ea-book-byline {
-  position: relative;
-}
-
-
 @media (prefers-reduced-motion: reduce) {
-  .ea-letter-caret {
+  .ea-question-lit .ea-lit {
     animation: none;
   }
 }
@@ -2267,9 +1727,8 @@ const Elias = ({
   name,
   intro,
   portrait,
-  books = [],
-  bookCard = { href: "#", open: "Open", close: "Close and show the next book", folio: "1" },
-  letter,
+  essays = [],
+  questions,
   socialLinks = [],
   motion,
   reducedMotion,
@@ -2279,16 +1738,15 @@ const Elias = ({
     NAME: name,
     INTRO: intro,
     PORTRAIT: portrait,
-    BOOKS: books,
-    BOOK_CARD: bookCard,
-    LETTER: letter,
+    ESSAYS: essays,
+    QUESTIONS: questions,
     SOCIAL_LINKS: socialLinks,
     MOTION: {
       ...DEFAULT_MOTION,
       ...motion,
       delays: { ...DEFAULT_MOTION.delays, ...motion?.delays },
       depth: { ...DEFAULT_MOTION.depth, ...motion?.depth },
-      letter: { ...DEFAULT_MOTION.letter, ...motion?.letter },
+      questions: { ...DEFAULT_MOTION.questions, ...motion?.questions },
       spotlight: { ...DEFAULT_MOTION.spotlight, ...motion?.spotlight },
     },
     REDUCED: reducedMotion,

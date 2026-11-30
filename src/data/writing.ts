@@ -7,7 +7,7 @@ export interface Post {
   url: string;
   published: string; // ISO date
   takeaway: string;
-  /** A few words of the title, broken into lines, where the full title won't fit (a book cover) */
+  /** A few words of the title, broken into lines, where the full title won't fit (under its sculpture) */
   cover: string[];
 }
 

@@ -102,8 +102,8 @@ const Index = () => {
         <LazySection
           sectionId="notes"
           minHeight="100vh"
-          minHeightMobile="calc(1559px + (100vw - 390px) * 1.56)"
-          minHeightTablet="calc(1552px + (100vw - 768px) * 1.11)"
+          minHeightMobile="calc(1459px + (100vw - 390px) * 1.56)"
+          minHeightTablet="calc(1452px + (100vw - 768px) * 1.11)"
         >
           <NotesSection />
         </LazySection>

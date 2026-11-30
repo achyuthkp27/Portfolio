@@ -1,35 +1,37 @@
-import Elias, { type EliasBook } from "@/components/ui/elias-author-hero";
+import Elias, { type EliasEssay, type EliasShape } from "@/components/ui/elias-author-hero";
 import { PROFILE } from "@/data/profile";
 import { posts } from "@/data/writing";
+import { openChat } from "@/lib/chat";
 import { monthYear } from "@/lib/format";
 
 /**
  * An editorial page about me before "Let's talk", built on the Elias author block: my name, the hero's headline
- * and tagline, my early essays as a shelf of books, and the principles from "How I think" typed out as a letter
- * to tomorrow. Every fact comes from the site's data; only the labels are written here.
+ * and tagline, my early essays as sculptures of points, and questions that open Ask AI and get answered there. Every fact comes from the site's data; only the labels are written here.
  */
 
-// Each essay's cover: one of the block's pastel illustrations, with its paper, type and spine
-const COVERS: Pick<EliasBook, "art" | "colors">[] = [
-  { art: "path", colors: { cover: "#e2daf0", type: "#171412", spine: "#b4a6d8" } },
-  { art: "days", colors: { cover: "#d3e6f1", type: "#171412", spine: "#a3c8de" } },
-  { art: "sunrise", colors: { cover: "#f8dccb", type: "#171412", spine: "#ff9f80" } },
+// What each essay's points gather into, by address: a private tunnel, three nested spaces, and fields inside fields
+const SHAPES: [address: string, shape: EliasShape][] = [
+  ["vpn", "tunnel"],
+  ["reality", "rooms"],
+  ["artificial-intelligence", "layers"],
 ];
 
-const books: EliasBook[] = [...posts]
+const essays: EliasEssay[] = [...posts]
   .sort((a, b) => b.published.localeCompare(a.published))
-  .map((post, index) => ({
-    ...COVERS[index % COVERS.length],
-    label: monthYear(`${post.published}T00:00:00Z`),
+  .map((post) => ({
+    label: post.cover.join(" "),
     title: post.title,
-    spine: post.cover.join(" "),
-    coverLines: post.cover,
-    topics: ["Essay", "Medium"],
-    chapter: "The takeaway",
-    chapterTitle: "In short",
-    text: post.takeaway,
+    details: [monthYear(`${post.published}T00:00:00Z`), "Medium"],
+    shape: SHAPES.find(([address]) => post.url.includes(address))?.[1] ?? "layers",
     href: post.url,
   }));
+
+// Not answered in Notes itself, and different from the chat's own suggestions; the assistant knows all three
+const QUESTIONS = [
+  "How does Achyuth keep banking AI safe?",
+  "How did Achyuth stop duplicate alerts?",
+  "How does Kairo work with no network?",
+];
 
 const NotesSection = () => (
   <Elias
@@ -44,18 +46,8 @@ const NotesSection = () => (
       height: 1512,
       alt: `${PROFILE.first} ${PROFILE.surname}`,
     }}
-    books={books}
-    bookCard={{ href: PROFILE.links.medium, open: "Open", close: "Close and show the next essay", folio: "1" }}
-    letter={{
-      eyebrow: "How I think",
-      greeting: "Dear tomorrow,",
-      stamp: "Signed",
-      postmark: PROFILE.city.split(",")[0],
-      seal: PROFILE.first.charAt(0),
-      sealing: "Sealed for tomorrow",
-      messages: PROFILE.principles.map((principle) => principle.note),
-      counter: "Note",
-    }}
+    essays={essays}
+    questions={{ eyebrow: "Ask my AI", items: QUESTIONS, action: "Get the answer", onAsk: openChat }}
     socialLinks={[
       { label: "LinkedIn", href: PROFILE.links.linkedin },
       { label: "GitHub", href: PROFILE.links.github },
