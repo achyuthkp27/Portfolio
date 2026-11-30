@@ -37,11 +37,11 @@ const NotesSection = () => (
     name={{ first: PROFILE.first, last: PROFILE.surname }}
     intro={{ roles: [PROFILE.title, "Backend & AI"], headline: [...PROFILE.headline], description: PROFILE.tagline }}
     portrait={{
-      src: `${import.meta.env.BASE_URL}images/notes-portrait.webp`,
+      src: `${import.meta.env.BASE_URL}images/notes-portrait-2.webp`,
       // The figure sits right of centre, with clear space on its left, so the introduction beside it never runs
       // onto the coat
-      width: 1224,
-      height: 1536,
+      width: 1205,
+      height: 1512,
       alt: `${PROFILE.first} ${PROFILE.surname}`,
     }}
     books={books}
