@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { demoteReadmeHeadings } from "../readmeHtml";
+import { demoteReadmeHeadings, slugify } from "../readmeHtml";
 
 describe("demoteReadmeHeadings", () => {
   it("moves each heading down two levels and records the original level", () => {
@@ -34,5 +34,15 @@ describe("demoteReadmeHeadings", () => {
     const html =
       '<p>Text <strong>bold</strong></p><ul><li>one</li></ul><pre><code>x &lt; y</code></pre><img src="a.png" alt="">';
     expect(demoteReadmeHeadings(html)).toBe(html);
+  });
+});
+
+describe("slugify", () => {
+  it.each([
+    ["Getting Started", "getting-started"],
+    ["  What's new? (v2)  ", "whats-new-v2"],
+    ["API_keys & setup", "api_keys--setup"],
+  ])("turns %j into GitHub's anchor %j", (heading, anchor) => {
+    expect(slugify(heading)).toBe(anchor);
   });
 });

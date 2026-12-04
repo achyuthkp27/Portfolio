@@ -7,7 +7,8 @@ import { pad2 } from "@/lib/format";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { AwardCard } from "./ui/AwardCard";
 import { PROFILE } from "@/data/profile";
-import { PlatformZoom, ShippingSince } from "./ui/ExperienceScenes";
+import { PlatformZoom } from "./ui/PlatformZoom";
+import { ShippingSince } from "./ui/ShippingSince";
 import { onLayoutResize } from "@/lib/viewport";
 
 /** Achievements shown per role on phones and tablets before "Show more" */

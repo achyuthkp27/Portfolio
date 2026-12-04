@@ -20,3 +20,14 @@ export function demoteReadmeHeadings(html: string): string {
   }
   return doc.body.innerHTML;
 }
+
+/**
+ * A heading's anchor as GitHub writes it: "Getting Started!" → "getting-started". Punctuation is
+ * dropped and each space becomes its own hyphen, so "A & B" → "a--b", as GitHub does.
+ */
+export const slugify = (t: string) =>
+  t
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, "")
+    .replace(/\s/g, "-");
