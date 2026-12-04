@@ -118,6 +118,17 @@ describe("POST /api/chat", () => {
     expect((await POST(request("x".repeat(LIMITS.body + 1), local))).status).toBe(413);
   });
 
+  it("refuses a body declared too large without reading it", async () => {
+    const { POST } = createChatHandler({ model: mockModel });
+    const req = request({ messages: [userMessage("hi")] }, { origin: "http://localhost:8080" });
+    req.headers.set("content-length", String(LIMITS.body + 1));
+    let read = false;
+    const original = req.text.bind(req);
+    req.text = () => ((read = true), original());
+    expect((await POST(req)).status).toBe(413);
+    expect(read).toBe(false);
+  });
+
   it("rate-limits a visitor who sends too much too fast", async () => {
     let t = 0;
     const { POST } = createChatHandler({ model: mockModel, now: () => t });

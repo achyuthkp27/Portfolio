@@ -13,18 +13,10 @@ export const chatApi = (): Plugin => ({
   apply: "serve",
   configureServer(server) {
     const env = loadEnv(server.config.mode, server.config.root, "");
-    for (const key of [
-      "GOOGLE_GENERATIVE_AI_API_KEY",
-      "GEMINI_MODEL",
-      "GEMINI_FALLBACK_MODELS",
-      "CHAT_ALLOWED_ORIGINS",
-      "CHAT_RATE_LIMIT_PER_MINUTE",
-      "CHAT_RATE_LIMIT_PER_HOUR",
-      "CHAT_MAX_MESSAGE_LENGTH",
-      "CHAT_MAX_OUTPUT_TOKENS",
-      "GEMINI_FIRST_TOKEN_TIMEOUT_MS",
-    ]) {
-      if (env[key] && !process.env[key]) process.env[key] = env[key];
+    // Every chat setting, by prefix, so a new CHAT_* or GEMINI_* variable needs no change here
+    for (const [key, value] of Object.entries(env)) {
+      if (!/^(GOOGLE_GENERATIVE_AI_API_KEY$|GEMINI_|CHAT_)/.test(key)) continue;
+      if (value && !process.env[key]) process.env[key] = value;
     }
 
     server.middlewares.use("/api/chat", async (req, res, next) => {

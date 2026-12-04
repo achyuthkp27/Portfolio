@@ -21,17 +21,20 @@ import { CHAT_API_URL, SUGGESTED_QUESTIONS } from "@/lib/chat";
 import { renderChatMarkdown, type ChatLink } from "@/lib/chatMarkdown";
 import { DUR, EASE } from "@/lib/motion";
 import { PROFILE } from "@/data/profile";
+import { CHAT_BUSY, CHAT_FAILED, CHAT_HISTORY, CHAT_MAX_MESSAGE } from "../../../api/_protocol";
 
-/** Matches the server's limits (api/chat.ts): the newest messages only, and short questions */
-const HISTORY = 12;
+/** The server's limits (api/_protocol.ts): the newest messages only, and short questions */
+const HISTORY = CHAT_HISTORY;
 const THEME_KEY = "chat-theme";
-const MAX_CHARS = 1000;
+const MAX_CHARS = CHAT_MAX_MESSAGE;
 
 const textOf = (message: UIMessage) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
 /** A failure worth one automatic retry: the model was busy or the connection dropped */
 const isTransientError = (error: Error | undefined) =>
-  !!error && /lot of questions|went wrong while answering|fetch|network|load failed/i.test(error.message);
+  !!error &&
+  ([CHAT_BUSY, CHAT_FAILED].some((line) => error.message.includes(line)) ||
+    /fetch|network|load failed/i.test(error.message));
 
 /** What to show for a failed request: the server's own sentence, or a plain fallback */
 const errorText = (error: Error | undefined) => {

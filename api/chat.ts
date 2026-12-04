@@ -12,6 +12,7 @@ import { google } from "@ai-sdk/google";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { convertToModelMessages, safeValidateUIMessages, streamText, type LanguageModel, type UIMessage } from "ai";
 import { KNOWLEDGE } from "./_knowledge.js";
+import { CHAT_BUSY, CHAT_FAILED, CHAT_HISTORY, CHAT_MAX_MESSAGE } from "./_protocol.js";
 
 /**
  * A current Gemini model on the free tier; override with GEMINI_MODEL without a code change.
@@ -142,9 +143,9 @@ export const LIMITS = {
   /** Bytes of JSON accepted per request */
   body: 24_000,
   /** Messages sent to the model: the newest ones, enough for follow-up questions */
-  history: 12,
+  history: CHAT_HISTORY,
   /** Characters in one visitor message */
-  message: envInt("CHAT_MAX_MESSAGE_LENGTH", 1_000),
+  message: envInt("CHAT_MAX_MESSAGE_LENGTH", CHAT_MAX_MESSAGE),
   /** Characters across the whole window sent to the model */
   total: 12_000,
   /** Tokens the model may write per answer */
@@ -229,9 +230,9 @@ const logLine = (error: unknown) => {
 const describeError = (error: unknown) => {
   const detail = error instanceof Error ? `${error.name} ${error.message}` : String(error);
   if (/429|503|quota|RESOURCE_EXHAUSTED|rate|high demand|overloaded|unavailable|timed out/i.test(detail)) {
-    return "The assistant is getting a lot of questions right now. Please try again in a minute.";
+    return CHAT_BUSY;
   }
-  return "Something went wrong while answering. Please try again.";
+  return CHAT_FAILED;
 };
 
 export const createChatHandler = ({
@@ -283,8 +284,11 @@ export const createChatHandler = ({
       });
     }
 
+    // A declared size over the cap is refused before the body is read at all
+    const tooLong = () => text("That conversation is too long. Please start a new one.", 413, cors);
+    if (Number(req.headers.get("content-length")) > LIMITS.body) return tooLong();
     const raw = await req.text();
-    if (raw.length > LIMITS.body) return text("That conversation is too long. Please start a new one.", 413, cors);
+    if (raw.length > LIMITS.body) return tooLong();
     let body: unknown;
     try {
       body = JSON.parse(raw);
