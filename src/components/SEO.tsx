@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { PROFILE } from "@/data/profile";
 
 interface SEOProps {
   title?: string;
@@ -8,7 +9,7 @@ interface SEOProps {
   type?: string;
 }
 
-const SITE_URL = "https://achyuthkp27.github.io/Portfolio/";
+const SITE_URL = PROFILE.site;
 
 const DEFAULT_TITLE = "Achyuth KP | Software Engineer | Backend systems & AI products";
 const DEFAULT_DESCRIPTION =
@@ -26,7 +27,7 @@ const SEO = ({
   url = SITE_URL,
   type = "website",
 }: SEOProps) => {
-  const fullTitle = title === DEFAULT_TITLE ? title : `${title} | Achyuth KP`;
+  const fullTitle = title === DEFAULT_TITLE ? title : `${title} | ${PROFILE.name}`;
 
   return (
     <Helmet>

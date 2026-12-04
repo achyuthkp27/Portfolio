@@ -1,4 +1,7 @@
-const GITHUB_USERNAME = "achyuthkp27";
+import { PROFILE } from "@/data/profile";
+
+/** The account name from the profile link: https://github.com/<name> */
+export const GITHUB_USERNAME = new URL(PROFILE.links.github).pathname.split("/").filter(Boolean)[0];
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export interface GitHubRepo {
@@ -72,7 +75,7 @@ export const FEATURED_REPOS = ["VoxOs", "spring-ai-langchain4j", "kairo-offline-
  * don't reflect the work today. They stay on GitHub; the site just doesn't list them.
  */
 export const HIDDEN_REPOS = new Set([
-  "achyuthkp27",
+  GITHUB_USERNAME.toLowerCase(),
   "tableau",
   "covid19-data-analysis",
   "hotel-management-system",

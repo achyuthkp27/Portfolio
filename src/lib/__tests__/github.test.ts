@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fetchLatestRepositories, fetchRepositoryDetails, resetSnapshotForTests } from "../github";
+import snapshotScript from "../../../scripts/snapshot-github.mjs?raw";
+import { fetchLatestRepositories, fetchRepositoryDetails, GITHUB_USERNAME, resetSnapshotForTests } from "../github";
+import { PROFILE } from "@/data/profile";
 
 beforeEach(() => {
   localStorage.clear();
@@ -172,5 +174,16 @@ describe("fetchRepositoryDetails", () => {
     await fetchRepositoryDetails("test-repo");
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GitHub account", () => {
+  it("is read from the profile link", () => {
+    expect(`https://github.com/${GITHUB_USERNAME}`).toBe(PROFILE.links.github);
+  });
+
+  it("is the same account the build snapshot fetches", () => {
+    // scripts/snapshot-github.mjs runs under plain Node before the build, so it keeps its own copy
+    expect(snapshotScript).toMatch(new RegExp(`const USERNAME = "${GITHUB_USERNAME}";`));
   });
 });

@@ -21,6 +21,8 @@ export const PROFILE = {
     "Five years of backend engineering on a regulated banking platform, now applied to AI products that ship, verify, and hold up in production.",
   intro:
     "Five years building the card, payment, and authentication systems behind retail, corporate, and mobile banking for First Citizens Bank in Trinidad and Tobago and Barbados taught me what production actually demands: correctness, security, and observability. I now bring that discipline to AI: a production banking assistant that verifies who it's talking to, and an on-device AI banking app where the model never leaves the phone.",
+  /** Where the site is published; page URLs for search engines and link previews start here */
+  site: "https://achyuthkp27.github.io/Portfolio/",
   links: {
     github: "https://github.com/achyuthkp27",
     linkedin: "https://www.linkedin.com/in/kpachyuth",

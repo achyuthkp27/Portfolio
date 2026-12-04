@@ -6,6 +6,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 
+// The account in src/data/profile.ts (links.github); a test keeps the two the same
 const USERNAME = "achyuthkp27";
 const OUT_DIR = new URL("../public/data/", import.meta.url);
 const OUT_FILE = new URL("github.json", OUT_DIR);
