@@ -3,7 +3,7 @@ import { useScrollLock } from "@/hooks/useScrollLock";
 import { PROFILE } from "@/data/profile";
 import { Terminal, X } from "lucide-react";
 import { projects } from "@/data/projects";
-import { fetchLatestRepositories, GitHubRepo } from "@/lib/github";
+import { useRepositories } from "@/hooks/useRepositories";
 import { useSmoothScroll } from "@/context/smoothScroll";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useSectionScroll } from "@/hooks/useSectionScroll";
@@ -17,24 +17,25 @@ type HistoryEntry = { type: "input" | "output" | "system" | "error"; text: strin
 
 const CAREER_START = PROFILE.careerStart;
 
-const COMMAND_LIST = [
-  "help",
-  "about",
-  "skills",
-  "projects",
-  "gh",
-  "socials",
-  "neofetch",
-  "theme",
-  "diagnostics",
-  "deploy",
-  "resume",
-  "contact",
-  "timeline",
-  "hack",
-  "clear",
-  "sudo",
-  "exit",
+/** Every command, in help order. Those without a description work but stay out of help. */
+const COMMANDS: { name: string; description?: string }[] = [
+  { name: "help" },
+  { name: "about", description: "Personnel bio & directives" },
+  { name: "skills", description: "Technical weaponry" },
+  { name: "projects", description: "Classified deployments" },
+  { name: "timeline", description: "Career tree (ASCII)" },
+  { name: "gh", description: "Sync GitHub repository nodes" },
+  { name: "deploy", description: "Replay the release pipeline" },
+  { name: "resume", description: "Download resume.pdf" },
+  { name: "contact", description: "Open a secure mail channel" },
+  { name: "socials", description: "External nodes (LinkedIn, Mail)" },
+  { name: "neofetch", description: "System configuration overview" },
+  { name: "theme", description: "Toggle UI color matrix" },
+  { name: "diagnostics", description: "This session, honestly" },
+  { name: "hack", description: "Initialize breach simulation" },
+  { name: "clear", description: "Flush buffer" },
+  { name: "sudo" },
+  { name: "exit", description: "Terminate session" },
 ];
 
 const BOOT_LINES: { type: HistoryEntry["type"]; text: string }[] = [
@@ -54,8 +55,39 @@ const DEPLOY_LINES: { type: HistoryEntry["type"]; text: string }[] = [
   { type: "system", text: "PROD IS GREEN. Ship it." },
 ];
 
-const TERMINAL_THEMES = ["emerald", "amber", "zinc"] as const;
-type TerminalTheme = (typeof TERMINAL_THEMES)[number];
+/** Each theme's look, and the line printed when it is switched on */
+const THEMES = {
+  emerald: {
+    frame: "text-emerald-500 border-emerald-500/30 shadow-[0_0_50px_rgba(16,185,129,0.15)]",
+    body: "text-emerald-500/90",
+    system: "text-emerald-400/60",
+    thumb: "rgba(16,185,129,0.15)",
+    thumbHover: "rgba(16,185,129,0.3)",
+    activated: "COLOR_MATRIX: EMERALD_PHOSPHOR_ACTIVATED",
+  },
+  amber: {
+    frame: "text-amber-500 border-amber-500/30 shadow-[0_0_50px_rgba(245,158,11,0.15)]",
+    body: "text-amber-500/90",
+    system: "text-amber-400/60",
+    thumb: "rgba(245,158,11,0.15)",
+    thumbHover: "rgba(245,158,11,0.3)",
+    activated: "COLOR_MATRIX: AMBER_CRT_ACTIVATED",
+  },
+  zinc: {
+    frame: "text-zinc-300 border-zinc-500/30 shadow-[0_0_50px_rgba(255,255,255,0.05)]",
+    body: "text-zinc-400",
+    system: "text-zinc-500",
+    thumb: "rgba(255,255,255,0.1)",
+    thumbHover: "rgba(255,255,255,0.2)",
+    activated: "COLOR_MATRIX: ZINC_MONOCHROME_ACTIVATED",
+  },
+} as const;
+type TerminalTheme = keyof typeof THEMES;
+const TERMINAL_THEMES = Object.keys(THEMES) as TerminalTheme[];
+const isTheme = (value: unknown): value is TerminalTheme => TERMINAL_THEMES.includes(value as TerminalTheme);
+
+/** The account name at the end of a profile URL */
+const handle = (url: string) => new URL(url).pathname.split("/").filter(Boolean).pop() ?? url;
 
 const MATRIX_CHARS = "アカサタナハマヤラワ0123456789ABCDEF$#@%&";
 
@@ -65,7 +97,7 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
     // Storage can throw (private mode, blocked site data) and may hold stale values
     try {
       const saved = localStorage.getItem("terminal_theme");
-      return TERMINAL_THEMES.includes(saved as TerminalTheme) ? (saved as TerminalTheme) : "emerald";
+      return isTheme(saved) ? saved : "emerald";
     } catch {
       return "emerald";
     }
@@ -81,7 +113,7 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
   const { lenis } = useSmoothScroll();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, isOpen);
-  const [githubRepos, setGithubRepos] = useState<GitHubRepo[]>([]);
+  const { repos: githubRepos } = useRepositories(5);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [input, setInput] = useState("");
   const [isBooting, setIsBooting] = useState(true);
@@ -177,15 +209,6 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
   useEffect(() => {
     if (!isBooting) inputRef.current?.focus();
   }, [isBooting]);
-
-  // Fetch GitHub repos on mount; abort if the terminal unmounts first
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchLatestRepositories(5, controller.signal).then((repos) => {
-      if (!controller.signal.aborted) setGithubRepos(repos);
-    });
-    return () => controller.abort();
-  }, []);
 
   // Close on Escape key
   useEffect(() => {
@@ -301,23 +324,7 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
             type: "output",
             text: (
               <div className="grid grid-cols-[100px_1fr] gap-x-4 gap-y-1 my-2 text-[12px] sm:text-sm">
-                {[
-                  ["about", "Personnel bio & directives"],
-                  ["skills", "Technical weaponry"],
-                  ["projects", "Classified deployments"],
-                  ["timeline", "Career tree (ASCII)"],
-                  ["gh", "Sync GitHub repository nodes"],
-                  ["deploy", "Replay the release pipeline"],
-                  ["resume", "Download resume.pdf"],
-                  ["contact", "Open a secure mail channel"],
-                  ["socials", "External nodes (LinkedIn, Mail)"],
-                  ["neofetch", "System configuration overview"],
-                  ["theme", "Toggle UI color matrix"],
-                  ["diagnostics", "This session, honestly"],
-                  ["hack", "Initialize breach simulation"],
-                  ["clear", "Flush buffer"],
-                  ["exit", "Terminate session"],
-                ].map(([c, desc]) => (
+                {COMMANDS.filter((c) => c.description).map(({ name: c, description: desc }) => (
                   <Fragment key={c}>
                     <button
                       type="button"
@@ -340,9 +347,13 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
         case "about":
           newHistory.push({
             type: "output",
-            text:
-              "IDENTITY: ACHYUTH KP\nROLE: SOFTWARE ENGINEER\nLOC: BENGALURU, IN\nFOCUS: BANKING MICROSERVICES & AI INTEGRATION\nEMAIL: " +
-              PROFILE.email,
+            text: [
+              `IDENTITY: ${PROFILE.name.toUpperCase()}`,
+              `ROLE: ${PROFILE.title.toUpperCase()}`,
+              `LOC: ${PROFILE.city.toUpperCase()}`,
+              "FOCUS: BANKING MICROSERVICES & AI INTEGRATION",
+              `EMAIL: ${PROFILE.email}`,
+            ].join("\n"),
           });
           break;
         case "gh":
@@ -505,8 +516,8 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
             text: (
               <div className="my-2 flex flex-col gap-1.5">
                 {[
-                  { label: "github", value: "achyuthkp27", href: PROFILE.links.github },
-                  { label: "linkedin", value: "kpachyuth", href: PROFILE.links.linkedin },
+                  { label: "github", value: handle(PROFILE.links.github), href: PROFILE.links.github },
+                  { label: "linkedin", value: handle(PROFILE.links.linkedin), href: PROFILE.links.linkedin },
                   { label: "email", value: PROFILE.email, href: `mailto:${PROFILE.email}` },
                 ].map((node) => (
                   <a
@@ -557,17 +568,14 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
           break;
         }
         case "theme":
-          if (args === "amber") {
-            setTheme("amber");
-            newHistory.push({ type: "system", text: "COLOR_MATRIX: AMBER_CRT_ACTIVATED" });
-          } else if (args === "zinc") {
-            setTheme("zinc");
-            newHistory.push({ type: "system", text: "COLOR_MATRIX: ZINC_MONOCHROME_ACTIVATED" });
-          } else if (args === "emerald") {
-            setTheme("emerald");
-            newHistory.push({ type: "system", text: "COLOR_MATRIX: EMERALD_PHOSPHOR_ACTIVATED" });
+          if (isTheme(args)) {
+            setTheme(args);
+            newHistory.push({ type: "system", text: THEMES[args].activated });
           } else {
-            newHistory.push({ type: "output", text: "Usage: theme <name>\nAvailable themes: emerald, amber, zinc" });
+            newHistory.push({
+              type: "output",
+              text: `Usage: theme <name>\nAvailable themes: ${TERMINAL_THEMES.join(", ")}`,
+            });
           }
           break;
         case "diagnostics": {
@@ -659,7 +667,7 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
       e.preventDefault();
       const current = input.trimStart().toLowerCase();
       if (!current) return;
-      const matches = COMMAND_LIST.filter((c) => c.startsWith(current));
+      const matches = COMMANDS.map((c) => c.name).filter((c) => c.startsWith(current));
       if (matches.length === 1) {
         setInput(matches[0]);
       } else if (matches.length > 1) {
@@ -670,17 +678,7 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
 
   if (!isOpen) return null;
 
-  const themeColors = {
-    emerald: "text-emerald-500 border-emerald-500/30 shadow-[0_0_50px_rgba(16,185,129,0.15)]",
-    amber: "text-amber-500 border-amber-500/30 shadow-[0_0_50px_rgba(245,158,11,0.15)]",
-    zinc: "text-zinc-300 border-zinc-500/30 shadow-[0_0_50px_rgba(255,255,255,0.05)]",
-  };
-
-  const glowColor = {
-    emerald: "rgba(16,185,129,0.15)",
-    amber: "rgba(245,158,11,0.15)",
-    zinc: "rgba(255,255,255,0.1)",
-  };
+  const look = THEMES[theme];
 
   return (
     <div
@@ -694,7 +692,7 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
       data-lenis-prevent
     >
       <div
-        className={`w-full max-w-3xl h-[75vh] border bg-tile rounded-lg flex flex-col overflow-hidden font-mono shadow-[0_30px_80px_hsl(0_0%_0%/0.8)] transition-all duration-500 ${themeColors[theme]}`}
+        className={`w-full max-w-3xl h-[75vh] border bg-tile rounded-lg flex flex-col overflow-hidden font-mono shadow-[0_30px_80px_hsl(0_0%_0%/0.8)] transition-all duration-500 ${look.frame}`}
       >
         {/* Terminal Header */}
         <div className="border-b border-line px-4 py-3 flex items-center justify-between bg-night/40">
@@ -717,12 +715,12 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
         <div className="relative flex-1 overflow-hidden">
           <div
             ref={scrollRef}
-            className={`h-full overflow-y-auto p-5 space-y-2.5 text-sm sm:text-base terminal-scrollbar ${theme === "amber" ? "text-amber-500/90" : theme === "zinc" ? "text-zinc-400" : "text-emerald-500/90"}`}
+            className={`h-full overflow-y-auto p-5 space-y-2.5 text-sm sm:text-base terminal-scrollbar ${look.body}`}
           >
             {history.map((line, i) => (
               <div
                 key={i}
-                className={`flex gap-3 whitespace-pre-wrap word-break ${line.type === "error" ? "text-red-400" : line.type === "system" ? (theme === "amber" ? "text-amber-400/60" : theme === "zinc" ? "text-zinc-500" : "text-emerald-400/60") + " font-bold italic" : ""}`}
+                className={`flex gap-3 whitespace-pre-wrap ${line.type === "error" ? "text-red-400" : line.type === "system" ? `${look.system} font-bold italic` : ""}`}
               >
                 {line.type === "input" ? (
                   <>
@@ -766,11 +764,11 @@ export default function TerminalOverlay({ forceOpen = false, onClose }: Terminal
           background: rgba(0, 0, 0, 0.2);
         }
         .terminal-scrollbar::-webkit-scrollbar-thumb {
-          background: ${glowColor[theme]};
+          background: ${look.thumb};
           border-radius: 10px;
         }
         .terminal-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: ${theme === "amber" ? "rgba(245,158,11,0.3)" : theme === "zinc" ? "rgba(255,255,255,0.2)" : "rgba(16,185,129,0.3)"};
+          background: ${look.thumbHover};
         }
       `}</style>
     </div>
