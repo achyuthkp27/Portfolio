@@ -1,4 +1,4 @@
-import Elias, { type EliasEssay, type EliasShape } from "@/components/ui/elias-author-hero";
+import Elias, { type EliasEssay, type EliasShape } from "@/components/ui/elias";
 import { PROFILE } from "@/data/profile";
 import { posts } from "@/data/writing";
 import { openChat } from "@/lib/chat";

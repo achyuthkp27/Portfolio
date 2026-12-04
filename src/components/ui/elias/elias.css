@@ -1,0 +1,662 @@
+/* The block's tokens: the Elias faces on the site's own black, white and emerald (accent-500) */
+[data-slot="elias"] {
+  --color-ea-page: hsl(var(--night));
+  --color-ea-accent: hsl(var(--accent-500));
+  --color-ea-ink: hsl(var(--snow));
+  --color-ea-muted: hsl(var(--muted));
+  /* Points and small marks, a step brighter than the accent so they carry on black */
+  --color-ea-spark: hsl(var(--accent-400));
+
+  --font-ea-display: "Inter", var(--font-body);
+  --font-ea-sans: "Figtree", var(--font-body);
+}
+
+.bg-ea-page {
+  background-color: var(--color-ea-page);
+}
+.bg-ea-accent {
+  background-color: var(--color-ea-accent);
+}
+.text-ea-ink {
+  color: var(--color-ea-ink);
+}
+.text-ea-accent {
+  color: var(--color-ea-accent);
+}
+.text-ea-muted {
+  color: var(--color-ea-muted);
+}
+.font-ea-display {
+  font-family: var(--font-ea-display);
+}
+.font-ea-sans {
+  font-family: var(--font-ea-sans);
+}
+
+/**
+ * The composition shares one centred container with a 16, 24 then 40px gutter; the section is the size container
+ * it measures from. On the wide composition the container fills the width up to 1440px and the design scales
+ * with it.
+ */
+.ea-hero {
+  --ea-gutter: 16px;
+  --ea-w: min(100cqw - 2 * var(--ea-gutter), 1440px);
+  container-type: inline-size;
+  min-height: 100svh;
+  overflow: clip;
+}
+
+@media (min-width: 640px) {
+  .ea-hero {
+    --ea-gutter: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ea-hero {
+    --ea-gutter: 40px;
+  }
+}
+
+.ea-wrap {
+  width: var(--ea-w);
+  margin-inline: auto;
+}
+
+/**
+ * Phones and tablets: the name and portrait form one framed figure, the portrait standing on a sheet of paper;
+ * the introduction, the essay, the questions and the links follow it. The top clears the site's floating nav.
+ */
+.ea-stage {
+  padding-block: 112px 64px;
+}
+
+.ea-canvas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "figure"
+    "intro"
+    "pad"
+    "essay"
+    "socials";
+  row-gap: 40px;
+}
+
+.ea-figure {
+  grid-area: figure;
+  position: relative;
+  container-type: inline-size;
+}
+
+/* The name and portrait layers only matter on the wide composition; on smaller screens they leave no box */
+.ea-layer {
+  display: contents;
+}
+
+.ea-name {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  line-height: 0.8;
+  margin: 0;
+}
+
+/* Set on each line, not the heading, so the em resolves against the giant size rather than 16px */
+.ea-name-first,
+.ea-name-last {
+  letter-spacing: 0.02em;
+}
+
+/* Each line spans the figure at most: a long name is set smaller instead of running off the edge */
+.ea-name-first {
+  font-size: min(27.4cqw, 99cqw / var(--ea-first-em, 3));
+  margin-left: -0.039em;
+}
+
+.ea-name-last {
+  align-self: flex-end;
+  font-size: min(22.3cqw, 99cqw / var(--ea-last-em, 3));
+  margin-right: -0.05em;
+}
+
+/* The paper the portrait stands on */
+.ea-figure::after {
+  content: "";
+  display: block;
+  width: 64cqw;
+  height: 60cqw;
+  margin: 3cqw 0 0 auto;
+  border-radius: 10px 10px 0 0;
+  /* Lit from above, so the dark coat stands out from it */
+  background: linear-gradient(to bottom, hsl(var(--snow) / 0.26), hsl(var(--snow) / 0.1));
+}
+
+.ea-portrait {
+  position: absolute;
+  z-index: 1;
+  top: 9cqw;
+  left: -3cqw;
+  height: calc(100% - 9cqw);
+  width: auto;
+  max-width: none;
+}
+
+.ea-intro {
+  grid-area: intro;
+}
+
+.ea-intro-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75em;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  margin-bottom: 14px;
+}
+
+.ea-intro-headline {
+  font-size: 24px;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  margin-bottom: 22px;
+}
+
+.ea-intro-rule {
+  width: 52px;
+  height: 2px;
+  margin-bottom: 22px;
+}
+
+.ea-intro-description {
+  max-width: 34ch;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.ea-essay {
+  grid-area: essay;
+  margin: 0;
+}
+
+.ea-essay-frame {
+  position: relative;
+  aspect-ratio: 324 / 207;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.ea-essay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ea-essay-caption {
+  margin-top: 12px;
+}
+
+.ea-socials {
+  grid-area: socials;
+}
+
+@media (min-width: 640px) {
+  .ea-canvas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "figure figure"
+      "intro essay"
+      "pad pad"
+      "socials socials";
+    column-gap: 32px;
+  }
+
+  .ea-figure::after {
+    height: 48cqw;
+  }
+}
+
+/**
+ * The questions: a heading with numbered marks beside it, then one question in large type and its button. Tall
+ * enough for the longest one, so nothing after it moves as they change.
+ */
+.ea-pad {
+  grid-area: pad;
+  position: relative;
+}
+
+.ea-pad-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 280px;
+}
+
+.ea-questions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid hsl(var(--line));
+}
+
+.ea-questions-eyebrow {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.ea-questions-marks {
+  display: flex;
+  margin-right: -12px;
+}
+
+.ea-questions-mark {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--color-ea-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ea-questions-mark[aria-pressed="true"] {
+  color: var(--color-ea-ink);
+}
+
+/* The current mark's underline sits on the heading's hairline */
+.ea-questions-mark::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: -1px;
+  left: 12px;
+  height: 2px;
+  background: var(--color-ea-spark);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ea-questions-mark[aria-pressed="true"]::after {
+  transform: scaleX(1);
+}
+
+.ea-question {
+  margin-top: 28px;
+  font-family: var(--font-ea-display);
+  font-size: clamp(30px, 8.6vw, 56px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.ea-question-lit .ea-lit {
+  animation: ea-light 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ea-ask {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 20px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+@keyframes ea-light {
+  from {
+    opacity: 0.14;
+  }
+}
+
+/**
+ * Landscape screens from 1024px: the design's composition, measured on a 1280px grid in units of --ea-u, so it
+ * scales with the container (1.0625px at 1440, never more). The canvas fills the section below the site's nav.
+ */
+@media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
+  .ea-hero {
+    display: grid;
+    grid-template-rows: 1fr;
+    padding-top: 96px;
+  }
+
+  /* Never shorter than the name, the introduction and the links need at their smallest scale */
+  .ea-stage {
+    position: relative;
+    min-height: calc(var(--ea-w) * 621 / 1600 + 40px);
+    padding: 0;
+  }
+
+  /**
+   * --ea-u follows the width, but on a wide, short window it follows the height instead, never under 80% of the
+   * width's unit. --ea-slack is the height beyond the composition's minimum: a small share opens above the name
+   * and the rest lengthens the portrait, which runs to the bottom edge, and gives the questions room. The portrait stops at
+   * 738 units; past that the name moves down so the head stays over the first line.
+   *
+   * The name lines take the design's sizes (302 and 225 units), or smaller when a longer name would run under
+   * the essay or off the edge; the second line is never set larger than the first.
+   */
+  .ea-canvas {
+    --ea-u: max(min(100cqw / 1280, (100cqh - 40px) / 621), 100cqw / 1600);
+    --ea-slack: max(0px, 100cqh - 685 * var(--ea-u));
+    --ea-head: calc(55 * var(--ea-u));
+    --ea-portrait-max: max(738 * var(--ea-u), 640px);
+    --ea-portrait-left: max(100cqw - 1070 * var(--ea-u), 221px);
+    --ea-top: max(10 * var(--ea-u) + var(--ea-slack) * 0.15, 100cqh - var(--ea-portrait-max) - var(--ea-head));
+    --ea-portrait-h: min(100cqh - var(--ea-top) - var(--ea-head), var(--ea-portrait-max));
+    --ea-essay-room: calc(368 * var(--ea-u) * var(--ea-has-essay, 1));
+    --ea-first-size: min(302 * var(--ea-u), (100cqw - var(--ea-essay-room)) / var(--ea-first-em, 3));
+    --ea-last-size: min(225 * var(--ea-u), var(--ea-first-size), 99cqw / var(--ea-last-em, 3));
+    /* The name's two lines: the first line's cap top, the second's, then the second's baseline. The second line
+       never starts higher than the design's, so it stays clear of the essay and its caption */
+    --ea-last-top: calc(var(--ea-top) + max(var(--ea-first-size) * 0.801, 242 * var(--ea-u) * var(--ea-has-essay, 1)));
+    --ea-last-base: calc(var(--ea-last-top) + var(--ea-last-size) * 0.729);
+    position: absolute;
+    inset: 0;
+    display: block;
+    container-type: size;
+  }
+
+  /* A soft neutral light behind the portrait, so the dark hair and coat stand out from the black */
+  .ea-canvas::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    top: calc(100% - var(--ea-portrait-h) * 1.08);
+    left: calc(var(--ea-portrait-left) - var(--ea-portrait-h) * 0.135);
+    width: calc(var(--ea-portrait-h) * 1.2);
+    height: var(--ea-portrait-h);
+    background: radial-gradient(closest-side, hsl(var(--snow) / 0.2), transparent);
+    pointer-events: none;
+  }
+
+  .ea-figure {
+    display: contents;
+  }
+
+  /* Each layer covers the composition exactly */
+  .ea-layer {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+
+  .ea-layer-name {
+    z-index: 0;
+  }
+
+  .ea-layer-portrait {
+    z-index: 2;
+  }
+
+  /**
+   * The spotlight. While it is on, the originals are masked to everything outside it and the twins to the
+   * inside; the twins reach 1px past the originals' soft edge, so no seam of page shows between them. The
+   * originals carry no mask at all otherwise. The outline filter sits on the twin's full-bleed layer, never on
+   * the text itself, so no glyph is cropped to its own box (see CLAUDE.md).
+   */
+  .ea-spot-on .ea-layer-base {
+    --ea-spot: radial-gradient(
+      circle var(--ea-spot-r, 0px) at var(--ea-spot-x, 0px) var(--ea-spot-y, 0px),
+      transparent calc(var(--ea-spot-r, 0px) - 1px),
+      #000 calc(var(--ea-spot-r, 0px) + 1px)
+    );
+    mask-image: var(--ea-spot);
+    -webkit-mask-image: var(--ea-spot);
+  }
+
+  .ea-layer-ink {
+    --ea-spot: radial-gradient(
+      circle var(--ea-spot-r, 0px) at var(--ea-spot-x, 0px) var(--ea-spot-y, 0px),
+      #000 calc(var(--ea-spot-r, 0px) + 1px),
+      transparent calc(var(--ea-spot-r, 0px) + 2px)
+    );
+    mask-image: var(--ea-spot);
+    -webkit-mask-image: var(--ea-spot);
+  }
+
+  .ea-layer-ink.ea-layer-name {
+    filter: url(#ea-ink-outline);
+  }
+
+  .ea-ink-first {
+    color: var(--color-ea-accent);
+  }
+
+  .ea-ink-last {
+    color: var(--color-ea-ink);
+  }
+
+  .ea-ink-portrait {
+    filter: url(#ea-ink-duotone);
+  }
+
+  .ea-name {
+    position: static;
+    display: block;
+    line-height: 1;
+  }
+
+  /* Placed by their cap tops (0.136em is the gap Inter leaves above a capital at a line height of 1) */
+  .ea-name-first,
+  .ea-name-last {
+    position: absolute;
+    white-space: nowrap;
+  }
+
+  .ea-name-first {
+    top: calc(var(--ea-top) - 0.136em);
+    left: -0.039em;
+    margin: 0;
+    font-size: var(--ea-first-size);
+  }
+
+  .ea-name-last {
+    top: calc(var(--ea-last-top) - 0.136em);
+    right: -0.05em;
+    margin: 0;
+    font-size: var(--ea-last-size);
+  }
+
+  .ea-figure::after {
+    display: none;
+  }
+
+  /* Fills the space under the second line, sharing the essay's right edge, and ends just above the bottom edge */
+  .ea-pad {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--ea-last-base) + 16 * var(--ea-u));
+    left: calc(620 * var(--ea-u));
+    width: calc(100% - 620 * var(--ea-u));
+    height: calc(100% - var(--ea-last-base) - 56 * var(--ea-u));
+  }
+
+  /* The questions start clear of the portrait, which drifts up to 14px with the cursor */
+  .ea-pad-inner {
+    min-height: 0;
+    padding: calc(14 * var(--ea-u)) calc(18 * var(--ea-u)) 0
+      max(
+        120 * var(--ea-u),
+        var(--ea-portrait-left) + var(--ea-portrait-h) * var(--ea-coat, 0.8) - 620 * var(--ea-u) + 14px + 24 *
+          var(--ea-u)
+      );
+  }
+
+  .ea-questions-eyebrow {
+    font-size: max(12px, 11 * var(--ea-u));
+  }
+
+  .ea-question {
+    margin-top: calc(20 * var(--ea-u));
+    font-size: max(26px, 40 * var(--ea-u));
+  }
+
+  .ea-ask {
+    margin-top: calc(12 * var(--ea-u));
+    font-size: max(14px, 15 * var(--ea-u));
+  }
+
+  /* Stands on the bottom edge with the top of its head under the top of the first line */
+  .ea-portrait {
+    z-index: 2;
+    top: calc(100% - var(--ea-portrait-h));
+    left: var(--ea-portrait-left);
+    height: var(--ea-portrait-h);
+    /* The next section is black too, so the coat fades out instead of ending in a hard line */
+    mask-image: linear-gradient(to top, transparent, #000 calc(120 * var(--ea-u)));
+    -webkit-mask-image: linear-gradient(to top, transparent, #000 calc(120 * var(--ea-u)));
+  }
+
+  .ea-intro {
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--ea-last-top) + 44 * var(--ea-u));
+    left: 0;
+    width: calc(250 * var(--ea-u));
+  }
+
+  .ea-intro-roles {
+    gap: 0.4em 0.55em;
+    font-size: max(12px, 11 * var(--ea-u));
+    letter-spacing: 0.15em;
+    margin-bottom: calc(18 * var(--ea-u));
+  }
+
+  .ea-intro-headline {
+    font-size: max(19px, 26 * var(--ea-u));
+    line-height: 1.12;
+    margin-bottom: calc(26 * var(--ea-u));
+  }
+
+  .ea-intro-rule {
+    width: calc(52 * var(--ea-u));
+    margin-bottom: calc(26 * var(--ea-u));
+  }
+
+  .ea-intro-description {
+    max-width: calc(240 * var(--ea-u));
+    font-size: max(14px, 15.5 * var(--ea-u));
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
+  /* Beside the first line, its caption ending just above the second */
+  .ea-essay {
+    position: absolute;
+    z-index: 1;
+    top: var(--ea-top);
+    right: 0;
+    width: calc(344 * var(--ea-u));
+  }
+
+  .ea-essay-frame {
+    border-radius: calc(12 * var(--ea-u));
+    /* A little shorter at the smallest scale, where the caption under it stops shrinking */
+    height: min(200 * var(--ea-u), 242 * var(--ea-u) - 36px);
+    aspect-ratio: auto;
+  }
+
+  .ea-essay-caption {
+    gap: calc(10 * var(--ea-u));
+    margin-top: calc(8 * var(--ea-u));
+  }
+
+  .ea-essay-label {
+    font-size: max(13px, 14 * var(--ea-u));
+  }
+
+  .ea-essay-details {
+    font-size: max(12px, 12.5 * var(--ea-u));
+  }
+
+  .ea-socials {
+    position: absolute;
+    z-index: 3;
+    font-size: max(13px, 13 * var(--ea-u));
+    /* Near the bottom edge, or just under the introduction when the screen is too short for that */
+    top: max(var(--ea-last-top) + 44 * var(--ea-u) + max(305 * var(--ea-u), 280px), 100% - 78 * var(--ea-u) - 40px);
+    left: 0;
+  }
+}
+
+/* Links: a hairline drawn in from the left on hover, where the device can hover */
+.ea-link {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .ea-link::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(50% - 0.95em);
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ea-link:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  .ea-ask:hover .ea-cta-arrow-out,
+  .ea-essay:hover .ea-essay-arrow .ea-cta-arrow-out {
+    transform: translate(160%, -160%);
+  }
+
+  .ea-ask:hover .ea-cta-arrow-in,
+  .ea-essay:hover .ea-essay-arrow .ea-cta-arrow-in {
+    transform: translate(0, 0);
+  }
+}
+
+/* The essay's arrow: an accent disc whose arrow leaves as a fresh one slides in */
+.ea-cta-mark {
+  --ea-cta-mark: clamp(28px, 28 * var(--ea-u, 1px), 32px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--ea-cta-mark);
+  height: var(--ea-cta-mark);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-ea-accent);
+  color: var(--color-ea-page);
+}
+
+.ea-cta-arrow {
+  position: absolute;
+  width: 44%;
+  height: 44%;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ea-cta-diagonal .ea-cta-arrow-in {
+  transform: translate(-160%, 160%);
+}
+
+.ea-essay-frame:focus-visible,
+.ea-questions-mark:focus-visible,
+.ea-ask:focus-visible,
+.ea-essay-arrow:focus-visible {
+  outline: 2px solid var(--color-ea-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ea-question-lit .ea-lit {
+    animation: none;
+  }
+}
