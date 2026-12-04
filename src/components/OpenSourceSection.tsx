@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useMotionValueEvent, useReducedMotionConfig, useScroll } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { fetchLatestRepositories, GitHubRepo } from "@/lib/github";
+import type { GitHubRepo } from "@/lib/github";
+import { useRepositories } from "@/hooks/useRepositories";
 import { posts } from "@/data/writing";
 import { PROFILE } from "@/data/profile";
 import { PillButton } from "./ui/Pill";
@@ -92,8 +93,10 @@ const SHOWN = 6;
  * Phones, tablets and reduced motion show every row in full. Writing is one compact row.
  */
 const OpenSourceSection = () => {
-  const [repos, setRepos] = useState<GitHubRepo[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Fetched as soon as the section mounts (it mounts on idle or as the visitor nears it), not when
+  // it scrolls into view: the list doubles the section's height, and growing then, on screen or
+  // just above it, moved the page under the visitor
+  const { repos, loading: isLoading } = useRepositories(REPO_FETCH_LIMIT);
   // The top repos show; the rest wait behind "Show more"
   const [visible, setVisible] = useState(0);
   const location = useLocation();
@@ -130,21 +133,6 @@ const OpenSourceSection = () => {
     setScrollActive(best);
   }, [driven]);
   useMotionValueEvent(scrollY, "change", pick);
-
-  // Fetched as soon as the section mounts (it mounts on idle or as the visitor nears it), not when
-  // it scrolls into view: the list doubles the section's height, and growing then, on screen or
-  // just above it, moved the page under the visitor
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchLatestRepositories(REPO_FETCH_LIMIT, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setRepos(data);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
 
   // "Back to projects" points at a repo, possibly on a later page
   useEffect(() => {

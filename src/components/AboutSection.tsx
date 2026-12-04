@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { motion, useInView, useMotionValueEvent, useReducedMotionConfig, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { FillText } from "./ui/FillText";
@@ -13,8 +13,8 @@ import { useSectionScroll } from "@/hooks/useSectionScroll";
 import { useSmoothScroll } from "@/context/smoothScroll";
 import { useLocalTime } from "@/hooks/useLocalTime";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { fetchLatestRepositories, type GitHubRepo } from "@/lib/github";
-import { reveal } from "@/lib/motion";
+import { useRepositories } from "@/hooks/useRepositories";
+import { EASE, reveal } from "@/lib/motion";
 import { clamp01, monthDay } from "@/lib/format";
 import { phase } from "@/lib/phase";
 
@@ -89,19 +89,13 @@ const AboutSection = () => {
     e.currentTarget.style.setProperty("--spot-o", "0");
   }, []);
   const time = useLocalTime(PROFILE.timeZone);
-  const [latest, setLatest] = useState<GitHubRepo | null>(null);
-  const [latestDone, setLatestDone] = useState(false);
-  useEffect(() => {
-    const c = new AbortController();
-    fetchLatestRepositories(12, c.signal).then((r) => {
-      // Newest by push date, not the featured ordering the list uses
-      const newest = [...r].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
-      if (c.signal.aborted) return;
-      if (newest) setLatest(newest);
-      setLatestDone(true);
-    });
-    return () => c.abort();
-  }, []);
+  const { repos, loading: latestLoading } = useRepositories(12);
+  const latestDone = !latestLoading;
+  // Newest by push date, not the featured ordering the list uses
+  const latest = useMemo(
+    () => [...repos].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0] ?? null,
+    [repos],
+  );
 
   // The sheet rises out of the pale section as an inset rounded card, opens to full bleed,
   // then closes back into a card as it leaves. Clip-path keeps the copy unscaled and crisp.
@@ -290,7 +284,7 @@ const AboutSection = () => {
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-15% 0px" }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.9, ease: EASE }}
         >
           <div className="max-w-[1400px] mx-auto">
             {/* The section's heading, set as its label, so heading navigation finds it */}

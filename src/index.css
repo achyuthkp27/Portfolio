@@ -753,7 +753,7 @@ html[data-motion="off"] .reveal .rv-u {
 }
 @media (hover: hover) and (pointer: fine) {
   .spot {
-    transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: translate 0.35s var(--ease);
   }
   .spot:hover {
     translate: 0 -4px;
