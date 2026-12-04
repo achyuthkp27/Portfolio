@@ -4,6 +4,7 @@ import type Lenis from "lenis";
 import { SmoothScrollContext } from "@/context/smoothScroll";
 import { useMobile } from "@/hooks/useMobile";
 import { markLowEnd, useLowEndDevice } from "@/hooks/useLowEndDevice";
+import { hasFinePointer } from "@/lib/viewport";
 
 /** Scrolling frames sampled before judging the machine, and the median frame time that counts as struggling (~35fps) */
 const SAMPLE_FRAMES = 90;
@@ -43,7 +44,7 @@ export const SmoothScroll = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const reduceMotion = prefersReducedMotion();
-    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const finePointer = hasFinePointer();
 
     // Initialize Lenis only on capable pointer devices. Mobile and low-end devices keep native scrolling.
     if (isMobile || isLowEnd !== false || tooSlow || reduceMotion || !finePointer) {

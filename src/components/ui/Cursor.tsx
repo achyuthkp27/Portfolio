@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useReducedMotionConfig } from "framer-motion";
+import { hasFinePointer } from "@/lib/viewport";
 
 /** What counts as something to click: the ring opens up over it */
 const CLICKABLE = "a[href], button, [role='button'], summary, label, select";
@@ -23,7 +24,7 @@ export const Cursor = () => {
   const reduceMotion = useReducedMotionConfig();
 
   useEffect(() => {
-    if (reduceMotion || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (reduceMotion || !hasFinePointer()) return;
     const d = dot.current;
     const r = ring.current;
     if (!d || !r) return;

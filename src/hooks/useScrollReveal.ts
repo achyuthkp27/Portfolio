@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { prefersReducedMotion } from "@/lib/motionPreference";
+import { isTouchFirst } from "@/lib/viewport";
 
 /** Text-bearing elements that reveal on first sight. Nested matches defer to their nearest revealing ancestor. */
 const SELECTOR = "h1, h2, h3, h4, p, li, dt, dd, pre, blockquote, a, button";
@@ -79,7 +80,7 @@ export function useScrollReveal(root: RefObject<HTMLElement | null>) {
     if (prefersReducedMotion()) return;
     // Phones and tablets reveal each block as a whole (see index.css), so their text is left
     // unsplit: thousands of letter spans were weight the page carried for nothing
-    const whole = window.matchMedia("(pointer: coarse)").matches;
+    const whole = isTouchFirst();
 
     const io = new IntersectionObserver(
       (entries) => {

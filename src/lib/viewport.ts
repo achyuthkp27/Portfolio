@@ -1,8 +1,16 @@
 /** A phone's address bar showing or hiding changes the window's height by less than this, in px */
 const BAR = 160;
 
+/** A mouse or trackpad: a pointer that can hover and aim precisely */
+export const FINE_POINTER = "(hover: hover) and (pointer: fine)";
+
+const matches = (query: string) => typeof window !== "undefined" && window.matchMedia(query).matches;
+
 /** True on touch-first devices, where the address bar comes and goes as you scroll */
-export const isTouchFirst = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+export const isTouchFirst = () => matches("(pointer: coarse)");
+
+/** True when the primary pointer can hover and aim precisely */
+export const hasFinePointer = () => matches(FINE_POINTER);
 
 /**
  * Calls `fn` when a resize changes the layout. On touch-first devices that means a width change

@@ -16,7 +16,7 @@ export function useMobile() {
     checkMobile();
 
     // Debounced resize handler
-    let timeoutId: NodeJS.Timeout;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const handleResize = () => {
       clearTimeout(timeoutId);
       timeoutId = setTimeout(checkMobile, 100);
