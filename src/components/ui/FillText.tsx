@@ -1,6 +1,8 @@
 import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { Fragment, useRef, type ElementType } from "react";
 
+type ScrollOffset = NonNullable<NonNullable<Parameters<typeof useScroll>[0]>["offset"]>;
+
 const Word = ({
   word,
   index,
@@ -27,7 +29,7 @@ interface FillTextProps {
   className?: string;
   as?: ElementType;
   /** Scroll offsets: when the fill starts and ends relative to the viewport */
-  offset?: [string, string];
+  offset?: ScrollOffset;
 }
 
 /**
@@ -41,8 +43,7 @@ export const FillText = ({
   offset = ["start 0.85", "end 0.45"],
 }: FillTextProps) => {
   const ref = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { scrollYProgress } = useScroll({ target: ref, offset: offset as any });
+  const { scrollYProgress } = useScroll({ target: ref, offset });
   const words = text.split(" ");
   return (
     <div ref={ref} className="relative" data-no-split>

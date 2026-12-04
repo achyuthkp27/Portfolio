@@ -32,7 +32,8 @@ const ScrambleNumber = ({
   as: Tag = "span",
   dateTime,
 }: ScrambleNumberProps) => {
-  const ref = useRef<HTMLElement>(null);
+  // The widest of the three tags, so one ref fits whichever renders
+  const ref = useRef<HTMLTimeElement>(null);
   // The real value is in the HTML from the first paint; the scramble is purely visual
   const [display, setDisplay] = useState(value);
   const [done, setDone] = useState(false);
@@ -96,8 +97,7 @@ const ScrambleNumber = ({
   }, [value, durationMs, motionOff]);
 
   return (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    <Tag ref={ref as any} className={className} dateTime={dateTime}>
+    <Tag ref={ref} className={className} dateTime={dateTime}>
       {/* Screen readers get the real value as text; a label on a plain span is not read reliably */}
       <span className="sr-only">
         {value}

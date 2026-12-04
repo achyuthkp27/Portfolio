@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { prefersReducedMotion, useMotionOff } from "@/lib/motionPreference";
 import { isTouchFirst } from "@/lib/viewport";
+import { ease as smooth } from "@/lib/phase";
 
 /**
  * Drifting smoke for a dark card, rendered on a canvas: layered value noise, domain-warped
@@ -14,7 +15,6 @@ const hash = (x: number, y: number) => {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-const smooth = (t: number) => t * t * (3 - 2 * t);
 const noise = (x: number, y: number) => {
   const xi = Math.floor(x),
     yi = Math.floor(y);

@@ -34,9 +34,8 @@ const Index = () => {
   const [returning] = useState(() => new URLSearchParams(search).has("scrollTo"));
   useEffect(() => {
     if (returning) document.getElementById("open-source")?.scrollIntoView({ behavior: "instant", block: "start" });
-    // Once, on arrival
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // Once, on arrival: returning is fixed at mount
+  }, [returning]);
 
   return (
     <motion.div
